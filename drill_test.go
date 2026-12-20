@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -851,6 +852,78 @@ func TestDrills(t *testing.T) {
 		}
 	})
 
+	t.Run("clearing", func(t *testing.T) {
+		d := newDrill(t, c, "clear", nil)
+		d.acts.Temporal = c // clearing reaches auths through the client (ADR 0012)
+		d.startWorker()
+		ctx := context.Background()
+		hold := func(id string, amount int64, holdFor time.Duration) string {
+			t.Helper()
+			if !d.authorize(id, AuthRequest{Amount: amount, HoldFor: holdFor, RefundWindow: time.Second}).Approved {
+				t.Fatalf("%s: want approved", id)
+			}
+			return id
+		}
+		a1, a2, a3 := hold(d.card+"-a1", 30_000, 0), hold(d.card+"-a2", 20_000, 0), hold(d.card+"-a3", 10_000, time.Second)
+		d.expect(c.GetWorkflow(ctx, a3, ""), AuthResult{Status: StatusExpired})
+		p := func(n, auth string, amount int64) Presentment {
+			return Presentment{d.card + "-" + n, auth, d.card, d.merchant, amount}
+		}
+		clear := func(id string, records ...Presentment) ClearingReport {
+			t.Helper()
+			run, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: ClearingWorkflowID(d.card + id), TaskQueue: TaskQueue,
+				WorkflowIDReusePolicy: enumspb.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE}, ClearingWorkflow, ClearingFile{ID: d.card + id, Records: records})
+			var rep ClearingReport
+			if err == nil {
+				err = run.Get(ctx, &rep)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			return rep
+		}
+		ex := func(n, outcome string, captured, forced int64) Cleared {
+			return Cleared{d.card + "-" + n, outcome, captured, forced}
+		}
+
+		f1 := []Presentment{
+			{d.card + "-p5", a1, "drill-nobody", d.merchant, 1_000}, // a1's auth ID, while it holds, on a card that doesn't exist
+			p("p1", a1, 30_000), // the hold, exactly
+			p("p2", a2, 24_000), // a $4 tip over the $20 hold
+			p("p3", a3, 10_000), // after the hold expired
+			p("p4", "", 5_000),  // never authorized
+			p("p6", "", 80_000), // past the limit: the network has paid it
+			p("p1", a1, 30_000), // resent within the file
+			p("p7", "", 0),
+		}
+		want := ClearingReport{File: d.card + "-f1", Records: 8, Posted: 149_000,
+			Counts: map[string]int{ClearMatched: 1, ClearOver: 1, ClearLate: 1, ClearUnmatched: 2, ClearDuplicate: 1, ClearReturned: 2},
+			Exceptions: []Cleared{ex("p5", ClearReturned, 0, 0), ex("p2", ClearOver, 20_000, 4_000), ex("p3", ClearLate, 0, 10_000),
+				ex("p4", ClearUnmatched, 0, 5_000), ex("p6", ClearUnmatched, 0, 80_000), ex("p1", ClearDuplicate, 0, 0), ex("p7", ClearReturned, 0, 0)}}
+		if got := clear("-f1", f1...); !reflect.DeepEqual(got, want) {
+			t.Errorf("f1 report =\n%+v\nwant\n%+v", got, want)
+		}
+		d.expectBalances(0, 149_000, 1_490) // every presentment posted once, with its points
+
+		// The network resends: the whole file, and some records in a new one.
+		if got := clear("-f1", f1...); !reflect.DeepEqual(got, want) {
+			t.Errorf("f1 rerun = %+v, want the first report", got)
+		}
+		f2 := clear("-f2", p("p1", a1, 30_000), p("p2", a2, 24_000), p("p3", a3, 10_000), p("p4", "", 5_000))
+		if f2.Posted != 0 || f2.Counts[ClearDuplicate] != 4 {
+			t.Errorf("f2 report = %+v, want 4 duplicates and nothing posted", f2)
+		}
+		d.expectBalances(0, 149_000, 1_490)
+
+		// A forced post is an auth: it refunds like one.
+		if err := d.updateOn(ForcedAuthID(d.card+"-p6"), RefundSignal, "r1", Refund{ID: "r1", Amount: 80_000}, nil); err != nil {
+			t.Fatal(err)
+		}
+		d.expectBalances(0, 69_000, 690)
+		d.replay(c.GetWorkflow(ctx, ForcedAuthID(d.card+"-p2"), ""))
+		d.replay(c.GetWorkflow(ctx, ClearingWorkflowID(d.card+"-f1"), "")) // last: the golden history is the file's
+	})
+
 	t.Run("update with start declined", func(t *testing.T) {
 		d := newDrill(t, c, "uws-decline", nil)
 		d.startWorker()
@@ -904,6 +977,7 @@ func (d *drill) startWorker() worker.Worker {
 	w.RegisterWorkflow(StatementWorkflow)
 	w.RegisterWorkflow(AuditWorkflow)
 	w.RegisterWorkflow(SubscriptionWorkflow)
+	w.RegisterWorkflow(ClearingWorkflow)
 	w.RegisterActivity(d.acts)
 	if err := w.Start(); err != nil {
 		d.t.Fatal(err)
@@ -1076,6 +1150,7 @@ func (d *drill) replay(run client.WorkflowRun) {
 	r.RegisterWorkflow(StatementWorkflow)
 	r.RegisterWorkflow(AuditWorkflow)
 	r.RegisterWorkflow(SubscriptionWorkflow)
+	r.RegisterWorkflow(ClearingWorkflow)
 	if err := r.ReplayWorkflowHistory(nil, &h); err != nil {
 		d.t.Errorf("replay: %v", err)
 	}
@@ -1149,6 +1224,7 @@ func TestReplayGoldenHistories(t *testing.T) {
 			r.RegisterWorkflow(StatementWorkflow)
 			r.RegisterWorkflow(AuditWorkflow)
 			r.RegisterWorkflow(SubscriptionWorkflow)
+			r.RegisterWorkflow(ClearingWorkflow)
 			if err := r.ReplayWorkflowHistoryFromJSONFile(nil, f); err != nil {
 				t.Error(err)
 			}

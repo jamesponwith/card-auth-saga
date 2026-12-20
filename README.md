@@ -1,7 +1,7 @@
 # card-auth-saga
 
 A card issuer's backend on Temporal, in Go: authorizations decided within a network's deadline,
-captures, refunds and disputes; monthly statements with interest; rewards and redemption; card
+captures, refunds and disputes; the network's clearing files; monthly statements with interest; rewards and redemption; card
 replacement; subscriptions the cardholder can see and block; fraud velocity checks; and a
 double-entry MySQL ledger audited nightly. Built inside the
 [agentic flywheel](https://github.com/jamesponwith/agentic-flywheel):
@@ -182,6 +182,28 @@ go run . block card-1b shell       # shell's auths decline (MerchantBlocked); it
 go run . unblock card-1b shell
 ```
 
+The network's daily clearing file is where money actually moves, and its presentments don't always
+match an auth (SPEC.md, M23). `clear` posts each one exactly once:
+
+```sh
+go run . authorize auth-3 card-1 shell 4000   # a $40 hold
+cat > day1.csv <<'EOF'
+r1,auth-3,card-1,shell,4800
+r2,,card-1,shell,1200
+EOF
+go run . clear day1 day1.csv
+# clearing day1: 2 records, $60.00 posted
+#   matched 0, over 1, late 0, unmatched 1, duplicate 0, returned 0
+#   r1	over	captured $40.00, forced $8.00
+#   r2	unmatched	captured $0.00, forced $12.00
+```
+
+Each line is `id,auth-id,card,merchant,cents`. A presentment captures its auth's open hold. Anything
+the hold can't take is forced: an expired or finished auth, no auth at all, or a tip above the hold.
+A forced post is its own auth (`clearing:<id>`), so it skips the limit and card checks the network
+already settled past, and still refunds, disputes and earns points. A resent record posts nothing.
+Running the same file ID again prints its first report.
+
 ## Deploy
 
 **Production is parked.** The Fly stack was taken down in November 2026 to stop its cost, and the
@@ -303,12 +325,13 @@ It deploys a throwaway `-drill-load-` copy of the stack, runs the same test agai
 go test -run TestDrills -v .   # downloads + starts a Temporal dev server; add CAS_MYSQL_DSN for MySQL
 ```
 
-Nineteen drills against a real server: worker killed mid-hold, duplicate capture/refund signals,
+Twenty drills against a real server: worker killed mid-hold, duplicate capture/refund signals,
 activities that commit then time out, Update-with-Start approved (sent twice) and declined,
 updates that land mid-step (a refund during settlement, the window closing mid-refund),
 increments with a split capture, three disputes on one charge (won, unanswered, lost), the worker process end to end (ops port,
 `/healthz`, metrics, shutdown), a MySQL outage named by `/healthz`, the audit (findings, command, schedule, health), two statement cycles across ContinueAsNew,
-timeout reversals that land before, during and after the hold (and a decision in time), and points redeemed for a statement credit.
+timeout reversals that land before, during and after the hold (and a decision in time), points redeemed for a statement credit,
+and a clearing file of mismatched presentments, resent.
 On MySQL, four more: a card created twice with `set-limit` getting a single statement cycle, card replacement,
 a subscription's life (replaced, frozen, closed), and subscription controls (listing, blocking a merchant).
 Each asserts exact balances, then replays the recorded history.
