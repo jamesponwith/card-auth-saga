@@ -23,7 +23,9 @@ case "$1 $2" in
   "apps destroy") rm -f "$STUB/app-$3" ;;
   "apps create") [ -n "$DENY_CREATE" ] && { echo "Error: unauthorized" >&2; exit 1; }; touch "$STUB/app-$3" ;;
   "volumes list") # a JSON array, as flyctl prints it
-    echo "["; sep=""; for f in "$STUB"/vol-"$4"-*; do [ -e "$f" ] && { n=${f##*-$4-}; echo "$sep{\"name\": \"$n\", \"id\": \"vol_$n\"}"; sep=","; }; done; echo "]" ;;
+    # More than a pipe buffer after the volumes, as a long real listing is: a
+    # reader that stops at its match kills this with SIGPIPE.
+    echo "["; sep=""; for f in "$STUB"/vol-"$4"-*; do [ -e "$f" ] && { n=${f##*-$4-}; echo "$sep{\"name\": \"$n\", \"id\": \"vol_$n\"}"; sep=","; }; done; printf '%*s\n' 70000 ''; echo "]" ;;
   "volumes create") touch "$STUB/vol-$5-$3" ;;
   "ips list") echo "[{\"Type\":\"v6\",\"Address\":\"2a09::1\"},{\"Type\":\"shared_v4\",\"Address\":\"66.0.0.7\"}]" ;;
   "image show")
