@@ -356,6 +356,49 @@ A cardholder can see their subscriptions and stop one from their own side, witho
 - Old runs replay unchanged. Subscription runs from before the tag skip it, `PlaceHold`'s old results
   were only ever the existing reasons, and the subscription golden history from before is kept.
 
+## Clearing (M23)
+
+The `capture` update is the network's online completion. Real money moves later, in the network's
+daily clearing file: one presentment per purchase, and they don't always match an auth. A tip clears
+above the hold. A hotel clears after the hold expired. An in-flight purchase was never authorized. A
+file gets resent. The issuer has already settled each presentment with the network, so it posts every
+one exactly once, and disputes the ones it shouldn't have paid (ADR 0012).
+
+`go run . clear <file-id> <records.csv>` starts `ClearingWorkflow` (`clearing-file:<file-id>`). Each CSV
+line is a presentment: `id,auth-id,card,merchant,cents`, with `auth-id` empty when there was none. Each
+record is planned, then applied, one at a time:
+
+| Outcome | When | Posts |
+|---|---|---|
+| `matched` | the auth is holding, on this card, and covers the amount | a final capture on the auth |
+| `over` | the same, but the amount is above the open hold | captures the whole hold; the rest is forced |
+| `late` | the auth exists but isn't holding (expired, reversed, already captured) | forced |
+| `unmatched` | no auth ID, no such auth, or the auth is on another card | forced |
+| `duplicate` | the record already posted, from this file or another | nothing |
+| `returned` | an unknown card, or no positive amount | nothing: it goes back to the acquirer |
+
+- **A forced post is an auth.** It runs `AuthorizeWorkflow` as `clearing:<record-id>` with
+  `AuthRequest.Forced`, then captures in full. `PlaceHold` skips the limit, status, merchant-block
+  and velocity checks: the money has moved, and it isn't an attempt. It still needs a known card, and
+  a replaced number posts to its account. Refunds, disputes, rewards and the audit all apply unchanged.
+- **Once per record.** A capture carries its record ID (`Capture.Record`), and the auth refuses a
+  second capture for one. A forced auth's ID is unique to its record, and auth IDs run once. Planning
+  reads both (the auth's `auth` query, which also answers for a finished auth), so a resent record is
+  a `duplicate`. Applying is idempotent: the capture's update ID is `clearing:<record-id>`, and a
+  hold that went away between plan and apply makes the record `late` instead.
+- **The plan is recorded.** Planning is its own activity, so a retried apply never decides again
+  after its own capture changed the auth.
+- The report counts each outcome and lists every record that wasn't `matched`, with what was
+  captured and forced. Rerunning a file ID returns its first report.
+- **Ceilings.** Duplicates are caught while the namespace keeps the closed workflows (its
+  retention). A file is one workflow input (2MB, ~15k records). Split shipments clear as one
+  `matched` record, then the later ones as `late`. All the money is right, but the hold is released at
+  the first one.
+- **Gap:** a presentment on a closed card whose statements have ended posts a balance no statement
+  bills. Tracked as its own bead.
+- Old runs replay unchanged. The `auth` query records nothing, and `Forced` and `Capture.Record` are
+  zero in every earlier history.
+
 ## Non-goals
 
 - Real card networks (ISO 8583), PCI scope, or real money.
@@ -387,6 +430,7 @@ A cardholder can see their subscriptions and stop one from their own side, witho
 - **M20**: Decision deadline: timeout reversals that leave no hold, whenever they land.
 - **M21**: Points redemption for statement credit.
 - **M22**: Subscription controls: list a card's subscriptions, block a merchant.
+- **M23**: Clearing: post every presentment once, matched to its auth or forced (ADR 0012).
 
 ## Success criteria
 
