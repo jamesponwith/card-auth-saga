@@ -202,7 +202,8 @@ Each line is `id,auth-id,card,merchant,cents`. A presentment captures its auth's
 the hold can't take is forced: an expired or finished auth, no auth at all, or a tip above the hold.
 A forced post is its own auth (`clearing:<id>`), so it skips the limit and card checks the network
 already settled past, and still refunds, disputes and earns points. A resent record posts nothing.
-Running the same file ID again prints its first report.
+Running the same file ID again prints its first report. A presentment on a closed card whose
+statements have ended starts them again, at the next statement.
 
 ## Deploy
 
@@ -325,13 +326,13 @@ It deploys a throwaway `-drill-load-` copy of the stack, runs the same test agai
 go test -run TestDrills -v .   # downloads + starts a Temporal dev server; add CAS_MYSQL_DSN for MySQL
 ```
 
-Twenty drills against a real server: worker killed mid-hold, duplicate capture/refund signals,
+Twenty-one drills against a real server: worker killed mid-hold, duplicate capture/refund signals,
 activities that commit then time out, Update-with-Start approved (sent twice) and declined,
 updates that land mid-step (a refund during settlement, the window closing mid-refund),
 increments with a split capture, three disputes on one charge (won, unanswered, lost), the worker process end to end (ops port,
 `/healthz`, metrics, shutdown), a MySQL outage named by `/healthz`, the audit (findings, command, schedule, health), two statement cycles across ContinueAsNew,
 timeout reversals that land before, during and after the hold (and a decision in time), points redeemed for a statement credit,
-and a clearing file of mismatched presentments, resent.
+a clearing file of mismatched presentments, resent, and a presentment that lands after a closed card's last statement.
 On MySQL, four more: a card created twice with `set-limit` getting a single statement cycle, card replacement,
 a subscription's life (replaced, frozen, closed), and subscription controls (listing, blocking a merchant).
 Each asserts exact balances, then replays the recorded history.
