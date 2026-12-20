@@ -35,7 +35,7 @@ designed carefully? The answer turned out to be "the orchestration, but not the 
   each post new balancing entries. History is never edited.
 - **Rewards in points**, funded by the brand partner's account, so points balance the same way money
   does. Clawbacks chain so that a full return always lands on exactly zero points.
-- **Four version gates and eleven recorded histories.** Every change to a workflow's commands was gated
+- **Eight version gates and seventeen recorded histories.** Every change to a workflow's commands was gated
   with `GetVersion`, and replays of histories recorded before each change catch any that weren't.
 
 ## What Temporal did not solve
