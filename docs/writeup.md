@@ -84,6 +84,13 @@ history:
 | Audit | A live hold and a failing workflow; the audit command; the schedule created twice and triggered, then triggered again with no worker | Both named; the command exits with the failure; one schedule; `/healthz` degraded by its findings, and still degraded while the next audit runs |
 | Card lifecycle (MySQL) | `set-limit` a new card, then raise its limit | One running statement cycle, same run both times |
 | Updates mid-step | Every write stalls 1.5s; a refund update is sent the moment its capture returns, twice with one update ID, and the 1s window closes while it posts | One refund; points clawed back; a new update ID for the same refund is rejected |
+| MySQL outage | `/healthz` while the database refuses connections | `degraded: mysql: connection refused` |
+| Card replacement (MySQL) | Hold $300 on a card, `replace` it, then auth on both numbers | The old number declines `Replaced`; the new one shares the limit ($400 approved, the next $400 declined `OverLimit`); both captures post to one account, 700 points; all 4 auths carry the account's `CardID` |
+| Subscriptions (MySQL) | A 3s cycle: the card replaced, frozen past a charge, unfrozen, closed; then one charge attempt sent twice, approved and declined | Charges follow the new number; `past-due` while frozen, active after; `ended` on close; every charge settled with its points; each retried attempt charges once |
+| Decision deadline | Every hold stalls 1.5s after posting. A reversal arrives mid-hold; a 300ms network times out on an approval and on a decline; a reversal arrives before its own request | Every late hold released, nothing placed after a reversal, each auth ran once, nothing held |
+| Decision in time | An approval inside the deadline, then a reversal | The $400 hold stands, then is released |
+| Points redemption | Redeem 2,000 of 3,000 points, then 1,500 of the 1,000 left | A $20 statement credit; the second redemption refused |
+| Subscription controls (MySQL) | Subscriptions signed up on the old and new numbers; a merchant blocked mid-subscription, then unblocked | Both listed under the account; the blocked merchant's subscription `ended` (`MerchantBlocked`) at its next charge; its auths decline until unblocked |
 
 M8 changed which activities a capture runs, so it is the first change those recordings had to
 survive. `workflow.GetVersion` tags new runs. Runs without the tag stay on the old `CaptureHold`
@@ -262,6 +269,11 @@ undo, because the old worker refuses the newer schema, so for that case it says 
 `v0.1.1` came up healthy. Before switching on the Operate probe, I ran a real transaction against it:
 a card created with the worker's own `set-limit`, an auth approved and captured through a `fly proxy`
 tunnel to the private Temporal, the card's statement cycle running, and the production audit clean.
+
+Releases after that could be rehearsed first. The upgrade drill (ADR 0011) restores production's latest
+volume snapshots into throwaway apps and runs the candidate worker on them, against real data and
+in-flight workflows. Production ran through `v0.1.5`. In November 2026 it was taken down to stop
+its cost, and the prober and restore drill were switched off with it. A `v*` tag brings it back.
 
 ## How it was built
 

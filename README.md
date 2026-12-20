@@ -1,7 +1,8 @@
 # card-auth-saga
 
-A card issuer's backend on Temporal, in Go: authorizations with instant decisions, captures,
-refunds and disputes; monthly statements with interest; rewards; fraud velocity checks; and a
+A card issuer's backend on Temporal, in Go: authorizations decided within a network's deadline,
+captures, refunds and disputes; monthly statements with interest; rewards and redemption; card
+replacement; subscriptions the cardholder can see and block; fraud velocity checks; and a
 double-entry MySQL ledger audited nightly. Built inside the
 [agentic flywheel](https://github.com/jamesponwith/agentic-flywheel):
 Intent → Build → Validate → Release → Operate → Learn.
@@ -183,6 +184,11 @@ go run . unblock card-1b shell
 
 ## Deploy
 
+**Production is parked.** The Fly stack was taken down in November 2026 to stop its cost, and the
+`operate` prober and `restore-drill` are disabled, since both need a running deployment. This section
+describes the stack when it runs. To bring it back, redo the one-time setup below for any app that
+was destroyed, push a `v*` tag, then `gh workflow enable operate && gh workflow enable restore-drill`.
+
 Pushing a `v*` tag releases and deploys (ADR 0007). `release.yml` runs goreleaser, then
 `deploy/fly/deploy.sh` brings up three Fly apps on the private network:
 
@@ -240,7 +246,7 @@ Set `CAS_DEBUG_ADDR` to give `/debug/vars` a port of its own. The Fly deployment
 (`:9091`, private network only), so only `/healthz` is public.
 
 `/healthz` reports `ok` only if Temporal and MySQL both answer. Release builds stamp the version.
-`docs/slo.yml` points at the Fly worker, and `operate.yml` probes it every 30 minutes, opening an
+`docs/slo.yml` points at the Fly worker, and `operate.yml` probes it every 30 minutes (while production runs; see Deploy), opening an
 `incident` issue on a sustained breach and closing it on recovery. Run it by hand with
 `gh workflow run operate`. If the deployment goes away, take the schedule off first: probing an
 address nothing serves files incidents that never close.
@@ -297,11 +303,14 @@ It deploys a throwaway `-drill-load-` copy of the stack, runs the same test agai
 go test -run TestDrills -v .   # downloads + starts a Temporal dev server; add CAS_MYSQL_DSN for MySQL
 ```
 
-Thirteen drills against a real server: worker killed mid-hold, duplicate capture/refund signals,
+Nineteen drills against a real server: worker killed mid-hold, duplicate capture/refund signals,
 activities that commit then time out, Update-with-Start approved (sent twice) and declined,
 updates that land mid-step (a refund during settlement, the window closing mid-refund),
 increments with a split capture, three disputes on one charge (won, unanswered, lost), the worker process end to end (ops port,
-`/healthz`, metrics, shutdown), a MySQL outage named by `/healthz`, the audit (findings, command, schedule, health), two statement cycles across ContinueAsNew, and (on MySQL)
-a card created twice with `set-limit` getting a single statement cycle. Each asserts exact balances, then replays the recorded history.
+`/healthz`, metrics, shutdown), a MySQL outage named by `/healthz`, the audit (findings, command, schedule, health), two statement cycles across ContinueAsNew,
+timeout reversals that land before, during and after the hold (and a decision in time), and points redeemed for a statement credit.
+On MySQL, four more: a card created twice with `set-limit` getting a single statement cycle, card replacement,
+a subscription's life (replaced, frozen, closed), and subscription controls (listing, blocking a merchant).
+Each asserts exact balances, then replays the recorded history.
 `CAS_UPDATE_GOLDEN=1` re-records `testdata/history-*.json`, which `go test -short` replays on every
 commit to catch nondeterministic workflow changes.
