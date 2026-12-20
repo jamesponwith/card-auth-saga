@@ -155,11 +155,9 @@ func (a *Activities) PlanClearing(ctx context.Context, r Presentment) (Cleared, 
 }
 
 // ApplyClearing posts a plan: the capture, then whatever is left, forced. Each
-// step is idempotent, so a retry posts nothing twice.
+// step is idempotent, so a retry posts nothing twice. PlanClearing has already
+// checked for a client.
 func (a *Activities) ApplyClearing(ctx context.Context, r Presentment, plan Cleared) (Cleared, error) {
-	if a.Temporal == nil {
-		return plan, temporal.NewNonRetryableApplicationError("clearing needs a Temporal client", "NoClient", nil)
-	}
 	out := plan
 	if plan.Captured > 0 {
 		h, err := a.Temporal.UpdateWorkflow(ctx, client.UpdateWorkflowOptions{
