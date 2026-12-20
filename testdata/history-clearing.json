@@ -1,0 +1,1825 @@
+{
+  "events": [
+    {
+      "eventId": "1",
+      "eventTime": "2026-12-20T14:26:00.203721Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_STARTED",
+      "taskId": "1048701",
+      "workflowExecutionStartedEventAttributes": {
+        "workflowType": {
+          "name": "ClearingWorkflow"
+        },
+        "taskQueue": {
+          "name": "card-auth",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJJRCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtZjEiLCJSZWNvcmRzIjpbeyJJRCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtcDUiLCJBdXRoSUQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLWExIiwiQ2FyZElEIjoiZHJpbGwtbm9ib2R5IiwiTWVyY2hhbnQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXNob3AiLCJBbW91bnQiOjEwMDB9LHsiSUQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXAxIiwiQXV0aElEIjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMC1hMSIsIkNhcmRJRCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAiLCJNZXJjaGFudCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtc2hvcCIsIkFtb3VudCI6MzAwMDB9LHsiSUQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXAyIiwiQXV0aElEIjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMC1hMiIsIkNhcmRJRCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAiLCJNZXJjaGFudCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtc2hvcCIsIkFtb3VudCI6MjQwMDB9LHsiSUQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXAzIiwiQXV0aElEIjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMC1hMyIsIkNhcmRJRCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAiLCJNZXJjaGFudCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtc2hvcCIsIkFtb3VudCI6MTAwMDB9LHsiSUQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXA0IiwiQXV0aElEIjoiIiwiQ2FyZElEIjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMCIsIk1lcmNoYW50IjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMC1zaG9wIiwiQW1vdW50Ijo1MDAwfSx7IklEIjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMC1wNiIsIkF1dGhJRCI6IiIsIkNhcmRJRCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAiLCJNZXJjaGFudCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtc2hvcCIsIkFtb3VudCI6ODAwMDB9LHsiSUQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXAxIiwiQXV0aElEIjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMC1hMSIsIkNhcmRJRCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAiLCJNZXJjaGFudCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtc2hvcCIsIkFtb3VudCI6MzAwMDB9LHsiSUQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXA3IiwiQXV0aElEIjoiIiwiQ2FyZElEIjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMCIsIk1lcmNoYW50IjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMC1zaG9wIiwiQW1vdW50IjowfV19"
+            }
+          ]
+        },
+        "workflowExecutionTimeout": "0s",
+        "workflowRunTimeout": "0s",
+        "workflowTaskTimeout": "10s",
+        "originalExecutionRunId": "01a293d8-5d8b-7afc-8ec9-7e05254b9df9",
+        "identity": "drill-client",
+        "firstExecutionRunId": "01a293d8-5d8b-7afc-8ec9-7e05254b9df9",
+        "attempt": 1,
+        "firstWorkflowTaskBackoff": "0s",
+        "header": {},
+        "workflowId": "clearing-file:drill-clear-1797776759023130000-f1"
+      }
+    },
+    {
+      "eventId": "2",
+      "eventTime": "2026-12-20T14:26:00.203782Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1048702",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "card-auth",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "3",
+      "eventTime": "2026-12-20T14:26:00.206085Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1048707",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "2",
+        "identity": "drill-worker",
+        "requestId": "1b1b1c6a-86f1-4153-9eec-ea53c2579162",
+        "historySizeBytes": "1812",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "4",
+      "eventTime": "2026-12-20T14:26:00.208577Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1048712",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "2",
+        "startedEventId": "3",
+        "identity": "drill-worker",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        },
+        "sdkMetadata": {
+          "langUsedFlags": [
+            3
+          ],
+          "sdkName": "temporal-go",
+          "sdkVersion": "1.49.0"
+        },
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "5",
+      "eventTime": "2026-12-20T14:26:00.208623Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1048713",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "5",
+        "activityType": {
+          "name": "PlanClearing"
+        },
+        "taskQueue": {
+          "name": "card-auth",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJJRCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtcDUiLCJBdXRoSUQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLWExIiwiQ2FyZElEIjoiZHJpbGwtbm9ib2R5IiwiTWVyY2hhbnQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXNob3AiLCJBbW91bnQiOjEwMDB9"
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "0s",
+        "scheduleToStartTimeout": "0s",
+        "startToCloseTimeout": "60s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "4",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s"
+        },
+        "useWorkflowBuildId": true
+      }
+    },
+    {
+      "eventId": "6",
+      "eventTime": "2026-12-20T14:26:00.208652Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1048717",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "5",
+        "identity": "drill-worker",
+        "requestId": "5daf2955-5936-4492-8299-8e1d83354bd3",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "7",
+      "eventTime": "2026-12-20T14:26:00.214676Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "1048718",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJSZWNvcmQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXA1IiwiT3V0Y29tZSI6InVubWF0Y2hlZCIsIkNhcHR1cmVkIjowLCJGb3JjZWQiOjB9"
+            }
+          ]
+        },
+        "scheduledEventId": "5",
+        "startedEventId": "6",
+        "identity": "drill-worker"
+      }
+    },
+    {
+      "eventId": "8",
+      "eventTime": "2026-12-20T14:26:00.214694Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1048719",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "drill-host:65c99fe2-1d68-4ba5-99fb-f4016d127bfa",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "card-auth"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "9",
+      "eventTime": "2026-12-20T14:26:00.215698Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1048723",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "8",
+        "identity": "drill-worker",
+        "requestId": "1b898c00-1f4e-4dfc-81b4-d716ef567173",
+        "historySizeBytes": "2736",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "10",
+      "eventTime": "2026-12-20T14:26:00.217523Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1048728",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "8",
+        "startedEventId": "9",
+        "identity": "drill-worker",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "11",
+      "eventTime": "2026-12-20T14:26:00.217558Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1048729",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "11",
+        "activityType": {
+          "name": "ApplyClearing"
+        },
+        "taskQueue": {
+          "name": "card-auth",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJJRCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtcDUiLCJBdXRoSUQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLWExIiwiQ2FyZElEIjoiZHJpbGwtbm9ib2R5IiwiTWVyY2hhbnQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXNob3AiLCJBbW91bnQiOjEwMDB9"
+            },
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJSZWNvcmQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXA1IiwiT3V0Y29tZSI6InVubWF0Y2hlZCIsIkNhcHR1cmVkIjowLCJGb3JjZWQiOjB9"
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "0s",
+        "scheduleToStartTimeout": "0s",
+        "startToCloseTimeout": "60s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "10",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s"
+        },
+        "useWorkflowBuildId": true
+      }
+    },
+    {
+      "eventId": "12",
+      "eventTime": "2026-12-20T14:26:00.217578Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1048761",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "11",
+        "identity": "drill-worker",
+        "requestId": "b5e7b609-a7aa-4674-ad51-6a71c173dee4",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "13",
+      "eventTime": "2026-12-20T14:26:00.225106Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "1048762",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJSZWNvcmQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXA1IiwiT3V0Y29tZSI6InJldHVybmVkIiwiQ2FwdHVyZWQiOjAsIkZvcmNlZCI6MH0="
+            }
+          ]
+        },
+        "scheduledEventId": "11",
+        "startedEventId": "12",
+        "identity": "drill-worker"
+      }
+    },
+    {
+      "eventId": "14",
+      "eventTime": "2026-12-20T14:26:00.225114Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1048763",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "drill-host:65c99fe2-1d68-4ba5-99fb-f4016d127bfa",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "card-auth"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "15",
+      "eventTime": "2026-12-20T14:26:00.226011Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1048767",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "14",
+        "identity": "drill-worker",
+        "requestId": "155c7bca-5d12-4266-9f42-af98c4fdbf1a",
+        "historySizeBytes": "3758",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "16",
+      "eventTime": "2026-12-20T14:26:00.227295Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1048772",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "14",
+        "startedEventId": "15",
+        "identity": "drill-worker",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "17",
+      "eventTime": "2026-12-20T14:26:00.227310Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1048773",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "17",
+        "activityType": {
+          "name": "PlanClearing"
+        },
+        "taskQueue": {
+          "name": "card-auth",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJJRCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtcDEiLCJBdXRoSUQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLWExIiwiQ2FyZElEIjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMCIsIk1lcmNoYW50IjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMC1zaG9wIiwiQW1vdW50IjozMDAwMH0="
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "0s",
+        "scheduleToStartTimeout": "0s",
+        "startToCloseTimeout": "60s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "16",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s"
+        },
+        "useWorkflowBuildId": true
+      }
+    },
+    {
+      "eventId": "18",
+      "eventTime": "2026-12-20T14:26:00.227320Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1048776",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "17",
+        "identity": "drill-worker",
+        "requestId": "ee424603-0bb5-454f-8db3-c5f031abcbca",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "19",
+      "eventTime": "2026-12-20T14:26:00.230113Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "1048777",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJSZWNvcmQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXAxIiwiT3V0Y29tZSI6Im1hdGNoZWQiLCJDYXB0dXJlZCI6MzAwMDAsIkZvcmNlZCI6MH0="
+            }
+          ]
+        },
+        "scheduledEventId": "17",
+        "startedEventId": "18",
+        "identity": "drill-worker"
+      }
+    },
+    {
+      "eventId": "20",
+      "eventTime": "2026-12-20T14:26:00.230118Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1048778",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "drill-host:65c99fe2-1d68-4ba5-99fb-f4016d127bfa",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "card-auth"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "21",
+      "eventTime": "2026-12-20T14:26:00.230735Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1048782",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "20",
+        "identity": "drill-worker",
+        "requestId": "ec919404-b51c-42dc-b9bd-2f1819a435bc",
+        "historySizeBytes": "4681",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "22",
+      "eventTime": "2026-12-20T14:26:00.231818Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1048787",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "20",
+        "startedEventId": "21",
+        "identity": "drill-worker",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "23",
+      "eventTime": "2026-12-20T14:26:00.231828Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1048788",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "23",
+        "activityType": {
+          "name": "ApplyClearing"
+        },
+        "taskQueue": {
+          "name": "card-auth",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJJRCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtcDEiLCJBdXRoSUQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLWExIiwiQ2FyZElEIjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMCIsIk1lcmNoYW50IjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMC1zaG9wIiwiQW1vdW50IjozMDAwMH0="
+            },
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJSZWNvcmQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXAxIiwiT3V0Y29tZSI6Im1hdGNoZWQiLCJDYXB0dXJlZCI6MzAwMDAsIkZvcmNlZCI6MH0="
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "0s",
+        "scheduleToStartTimeout": "0s",
+        "startToCloseTimeout": "60s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "22",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s"
+        },
+        "useWorkflowBuildId": true
+      }
+    },
+    {
+      "eventId": "24",
+      "eventTime": "2026-12-20T14:26:00.231836Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1048849",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "23",
+        "identity": "drill-worker",
+        "requestId": "132b4d41-2c5f-4adf-8acf-476d9102b9cb",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "25",
+      "eventTime": "2026-12-20T14:26:00.243125Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "1048850",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJSZWNvcmQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXAxIiwiT3V0Y29tZSI6Im1hdGNoZWQiLCJDYXB0dXJlZCI6MzAwMDAsIkZvcmNlZCI6MH0="
+            }
+          ]
+        },
+        "scheduledEventId": "23",
+        "startedEventId": "24",
+        "identity": "drill-worker"
+      }
+    },
+    {
+      "eventId": "26",
+      "eventTime": "2026-12-20T14:26:00.243129Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1048851",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "drill-host:65c99fe2-1d68-4ba5-99fb-f4016d127bfa",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "card-auth"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "27",
+      "eventTime": "2026-12-20T14:26:00.243614Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1048855",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "26",
+        "identity": "drill-worker",
+        "requestId": "8f542a5b-41e6-4a48-a240-db1bafc6215d",
+        "historySizeBytes": "5728",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "28",
+      "eventTime": "2026-12-20T14:26:00.244549Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1048860",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "26",
+        "startedEventId": "27",
+        "identity": "drill-worker",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "29",
+      "eventTime": "2026-12-20T14:26:00.244560Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1048861",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "29",
+        "activityType": {
+          "name": "PlanClearing"
+        },
+        "taskQueue": {
+          "name": "card-auth",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJJRCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtcDIiLCJBdXRoSUQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLWEyIiwiQ2FyZElEIjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMCIsIk1lcmNoYW50IjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMC1zaG9wIiwiQW1vdW50IjoyNDAwMH0="
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "0s",
+        "scheduleToStartTimeout": "0s",
+        "startToCloseTimeout": "60s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "28",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s"
+        },
+        "useWorkflowBuildId": true
+      }
+    },
+    {
+      "eventId": "30",
+      "eventTime": "2026-12-20T14:26:00.244572Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1048864",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "29",
+        "identity": "drill-worker",
+        "requestId": "0734d7ba-015d-492b-80b8-bc43dec80634",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "31",
+      "eventTime": "2026-12-20T14:26:00.246869Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "1048865",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJSZWNvcmQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXAyIiwiT3V0Y29tZSI6Im92ZXIiLCJDYXB0dXJlZCI6MjAwMDAsIkZvcmNlZCI6MH0="
+            }
+          ]
+        },
+        "scheduledEventId": "29",
+        "startedEventId": "30",
+        "identity": "drill-worker"
+      }
+    },
+    {
+      "eventId": "32",
+      "eventTime": "2026-12-20T14:26:00.246873Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1048866",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "drill-host:65c99fe2-1d68-4ba5-99fb-f4016d127bfa",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "card-auth"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "33",
+      "eventTime": "2026-12-20T14:26:00.247344Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1048870",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "32",
+        "identity": "drill-worker",
+        "requestId": "6710cb66-8e68-49a8-bcc0-32e5d35592d0",
+        "historySizeBytes": "6648",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "34",
+      "eventTime": "2026-12-20T14:26:00.248271Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1048875",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "32",
+        "startedEventId": "33",
+        "identity": "drill-worker",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "35",
+      "eventTime": "2026-12-20T14:26:00.248280Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1048876",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "35",
+        "activityType": {
+          "name": "ApplyClearing"
+        },
+        "taskQueue": {
+          "name": "card-auth",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJJRCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtcDIiLCJBdXRoSUQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLWEyIiwiQ2FyZElEIjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMCIsIk1lcmNoYW50IjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMC1zaG9wIiwiQW1vdW50IjoyNDAwMH0="
+            },
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJSZWNvcmQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXAyIiwiT3V0Y29tZSI6Im92ZXIiLCJDYXB0dXJlZCI6MjAwMDAsIkZvcmNlZCI6MH0="
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "0s",
+        "scheduleToStartTimeout": "0s",
+        "startToCloseTimeout": "60s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "34",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s"
+        },
+        "useWorkflowBuildId": true
+      }
+    },
+    {
+      "eventId": "36",
+      "eventTime": "2026-12-20T14:26:00.248291Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1049022",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "35",
+        "identity": "drill-worker",
+        "requestId": "901eb6f9-8fa0-4781-8388-9f11a0021912",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "37",
+      "eventTime": "2026-12-20T14:26:00.267848Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "1049023",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJSZWNvcmQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXAyIiwiT3V0Y29tZSI6Im92ZXIiLCJDYXB0dXJlZCI6MjAwMDAsIkZvcmNlZCI6NDAwMH0="
+            }
+          ]
+        },
+        "scheduledEventId": "35",
+        "startedEventId": "36",
+        "identity": "drill-worker"
+      }
+    },
+    {
+      "eventId": "38",
+      "eventTime": "2026-12-20T14:26:00.267852Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1049024",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "drill-host:65c99fe2-1d68-4ba5-99fb-f4016d127bfa",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "card-auth"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "39",
+      "eventTime": "2026-12-20T14:26:00.282975Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1049028",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "38",
+        "identity": "drill-worker",
+        "requestId": "1859c5fd-7e1b-4d5e-918b-354099b10126",
+        "historySizeBytes": "7692",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "40",
+      "eventTime": "2026-12-20T14:26:00.283768Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1049033",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "38",
+        "startedEventId": "39",
+        "identity": "drill-worker",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "41",
+      "eventTime": "2026-12-20T14:26:00.283777Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1049034",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "41",
+        "activityType": {
+          "name": "PlanClearing"
+        },
+        "taskQueue": {
+          "name": "card-auth",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJJRCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtcDMiLCJBdXRoSUQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLWEzIiwiQ2FyZElEIjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMCIsIk1lcmNoYW50IjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMC1zaG9wIiwiQW1vdW50IjoxMDAwMH0="
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "0s",
+        "scheduleToStartTimeout": "0s",
+        "startToCloseTimeout": "60s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "40",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s"
+        },
+        "useWorkflowBuildId": true
+      }
+    },
+    {
+      "eventId": "42",
+      "eventTime": "2026-12-20T14:26:00.283783Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1049037",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "41",
+        "identity": "drill-worker",
+        "requestId": "0e3c6c92-a992-4467-8f54-641eb6f23e84",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "43",
+      "eventTime": "2026-12-20T14:26:00.287221Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "1049038",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJSZWNvcmQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXAzIiwiT3V0Y29tZSI6ImxhdGUiLCJDYXB0dXJlZCI6MCwiRm9yY2VkIjowfQ=="
+            }
+          ]
+        },
+        "scheduledEventId": "41",
+        "startedEventId": "42",
+        "identity": "drill-worker"
+      }
+    },
+    {
+      "eventId": "44",
+      "eventTime": "2026-12-20T14:26:00.287225Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1049039",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "drill-host:65c99fe2-1d68-4ba5-99fb-f4016d127bfa",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "card-auth"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "45",
+      "eventTime": "2026-12-20T14:26:00.333143Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1049043",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "44",
+        "identity": "drill-worker",
+        "requestId": "137ae2e5-b043-4689-88d2-79845e0c2a3b",
+        "historySizeBytes": "8614",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "46",
+      "eventTime": "2026-12-20T14:26:00.334241Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1049048",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "44",
+        "startedEventId": "45",
+        "identity": "drill-worker",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "47",
+      "eventTime": "2026-12-20T14:26:00.334259Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1049049",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "47",
+        "activityType": {
+          "name": "ApplyClearing"
+        },
+        "taskQueue": {
+          "name": "card-auth",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJJRCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtcDMiLCJBdXRoSUQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLWEzIiwiQ2FyZElEIjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMCIsIk1lcmNoYW50IjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMC1zaG9wIiwiQW1vdW50IjoxMDAwMH0="
+            },
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJSZWNvcmQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXAzIiwiT3V0Y29tZSI6ImxhdGUiLCJDYXB0dXJlZCI6MCwiRm9yY2VkIjowfQ=="
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "0s",
+        "scheduleToStartTimeout": "0s",
+        "startToCloseTimeout": "60s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "46",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s"
+        },
+        "useWorkflowBuildId": true
+      }
+    },
+    {
+      "eventId": "48",
+      "eventTime": "2026-12-20T14:26:00.334270Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1049137",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "47",
+        "identity": "drill-worker",
+        "requestId": "7735681b-eb16-4959-8842-b1a39a5d6634",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "49",
+      "eventTime": "2026-12-20T14:26:00.535852Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "1049138",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJSZWNvcmQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXAzIiwiT3V0Y29tZSI6ImxhdGUiLCJDYXB0dXJlZCI6MCwiRm9yY2VkIjoxMDAwMH0="
+            }
+          ]
+        },
+        "scheduledEventId": "47",
+        "startedEventId": "48",
+        "identity": "drill-worker"
+      }
+    },
+    {
+      "eventId": "50",
+      "eventTime": "2026-12-20T14:26:00.535859Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1049139",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "drill-host:65c99fe2-1d68-4ba5-99fb-f4016d127bfa",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "card-auth"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "51",
+      "eventTime": "2026-12-20T14:26:00.583959Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1049143",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "50",
+        "identity": "drill-worker",
+        "requestId": "71dbaa46-9b46-474e-989f-828a608b2006",
+        "historySizeBytes": "9657",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "52",
+      "eventTime": "2026-12-20T14:26:00.586715Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1049148",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "50",
+        "startedEventId": "51",
+        "identity": "drill-worker",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "53",
+      "eventTime": "2026-12-20T14:26:00.586743Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1049149",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "53",
+        "activityType": {
+          "name": "PlanClearing"
+        },
+        "taskQueue": {
+          "name": "card-auth",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJJRCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtcDQiLCJBdXRoSUQiOiIiLCJDYXJkSUQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwIiwiTWVyY2hhbnQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXNob3AiLCJBbW91bnQiOjUwMDB9"
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "0s",
+        "scheduleToStartTimeout": "0s",
+        "startToCloseTimeout": "60s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "52",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s"
+        },
+        "useWorkflowBuildId": true
+      }
+    },
+    {
+      "eventId": "54",
+      "eventTime": "2026-12-20T14:26:00.586758Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1049152",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "53",
+        "identity": "drill-worker",
+        "requestId": "629a61f3-9150-4ce3-9eef-1286b4f6385a",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "55",
+      "eventTime": "2026-12-20T14:26:00.589847Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "1049153",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJSZWNvcmQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXA0IiwiT3V0Y29tZSI6InVubWF0Y2hlZCIsIkNhcHR1cmVkIjowLCJGb3JjZWQiOjB9"
+            }
+          ]
+        },
+        "scheduledEventId": "53",
+        "startedEventId": "54",
+        "identity": "drill-worker"
+      }
+    },
+    {
+      "eventId": "56",
+      "eventTime": "2026-12-20T14:26:00.589867Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1049154",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "drill-host:65c99fe2-1d68-4ba5-99fb-f4016d127bfa",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "card-auth"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "57",
+      "eventTime": "2026-12-20T14:26:00.634139Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1049158",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "56",
+        "identity": "drill-worker",
+        "requestId": "22eeb8cb-4f9b-47a6-a895-21f393dd0a32",
+        "historySizeBytes": "10549",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "58",
+      "eventTime": "2026-12-20T14:26:00.637078Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1049163",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "56",
+        "startedEventId": "57",
+        "identity": "drill-worker",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "59",
+      "eventTime": "2026-12-20T14:26:00.637137Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1049164",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "59",
+        "activityType": {
+          "name": "ApplyClearing"
+        },
+        "taskQueue": {
+          "name": "card-auth",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJJRCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtcDQiLCJBdXRoSUQiOiIiLCJDYXJkSUQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwIiwiTWVyY2hhbnQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXNob3AiLCJBbW91bnQiOjUwMDB9"
+            },
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJSZWNvcmQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXA0IiwiT3V0Y29tZSI6InVubWF0Y2hlZCIsIkNhcHR1cmVkIjowLCJGb3JjZWQiOjB9"
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "0s",
+        "scheduleToStartTimeout": "0s",
+        "startToCloseTimeout": "60s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "58",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s"
+        },
+        "useWorkflowBuildId": true
+      }
+    },
+    {
+      "eventId": "60",
+      "eventTime": "2026-12-20T14:26:00.637169Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1049252",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "59",
+        "identity": "drill-worker",
+        "requestId": "b33380df-1685-46c2-9f6d-d190a57cbdaf",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "61",
+      "eventTime": "2026-12-20T14:26:00.839590Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "1049253",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJSZWNvcmQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXA0IiwiT3V0Y29tZSI6InVubWF0Y2hlZCIsIkNhcHR1cmVkIjowLCJGb3JjZWQiOjUwMDB9"
+            }
+          ]
+        },
+        "scheduledEventId": "59",
+        "startedEventId": "60",
+        "identity": "drill-worker"
+      }
+    },
+    {
+      "eventId": "62",
+      "eventTime": "2026-12-20T14:26:00.839614Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1049254",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "drill-host:65c99fe2-1d68-4ba5-99fb-f4016d127bfa",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "card-auth"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "63",
+      "eventTime": "2026-12-20T14:26:00.884054Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1049258",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "62",
+        "identity": "drill-worker",
+        "requestId": "35be00d2-beaf-4134-805f-73d36db0623c",
+        "historySizeBytes": "11566",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "64",
+      "eventTime": "2026-12-20T14:26:00.887869Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1049263",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "62",
+        "startedEventId": "63",
+        "identity": "drill-worker",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "65",
+      "eventTime": "2026-12-20T14:26:00.887934Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1049264",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "65",
+        "activityType": {
+          "name": "PlanClearing"
+        },
+        "taskQueue": {
+          "name": "card-auth",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJJRCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtcDYiLCJBdXRoSUQiOiIiLCJDYXJkSUQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwIiwiTWVyY2hhbnQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXNob3AiLCJBbW91bnQiOjgwMDAwfQ=="
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "0s",
+        "scheduleToStartTimeout": "0s",
+        "startToCloseTimeout": "60s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "64",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s"
+        },
+        "useWorkflowBuildId": true
+      }
+    },
+    {
+      "eventId": "66",
+      "eventTime": "2026-12-20T14:26:00.887974Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1049267",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "65",
+        "identity": "drill-worker",
+        "requestId": "e721281e-feff-4588-bf43-4552ffb0b671",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "67",
+      "eventTime": "2026-12-20T14:26:00.891519Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "1049268",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJSZWNvcmQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXA2IiwiT3V0Y29tZSI6InVubWF0Y2hlZCIsIkNhcHR1cmVkIjowLCJGb3JjZWQiOjB9"
+            }
+          ]
+        },
+        "scheduledEventId": "65",
+        "startedEventId": "66",
+        "identity": "drill-worker"
+      }
+    },
+    {
+      "eventId": "68",
+      "eventTime": "2026-12-20T14:26:00.891535Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1049269",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "drill-host:65c99fe2-1d68-4ba5-99fb-f4016d127bfa",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "card-auth"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "69",
+      "eventTime": "2026-12-20T14:26:00.933696Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1049273",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "68",
+        "identity": "drill-worker",
+        "requestId": "e18d1bb7-b504-491a-8f03-4e5ee63f1ad1",
+        "historySizeBytes": "12459",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "70",
+      "eventTime": "2026-12-20T14:26:00.937093Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1049278",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "68",
+        "startedEventId": "69",
+        "identity": "drill-worker",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "71",
+      "eventTime": "2026-12-20T14:26:00.937148Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1049279",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "71",
+        "activityType": {
+          "name": "ApplyClearing"
+        },
+        "taskQueue": {
+          "name": "card-auth",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJJRCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtcDYiLCJBdXRoSUQiOiIiLCJDYXJkSUQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwIiwiTWVyY2hhbnQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXNob3AiLCJBbW91bnQiOjgwMDAwfQ=="
+            },
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJSZWNvcmQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXA2IiwiT3V0Y29tZSI6InVubWF0Y2hlZCIsIkNhcHR1cmVkIjowLCJGb3JjZWQiOjB9"
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "0s",
+        "scheduleToStartTimeout": "0s",
+        "startToCloseTimeout": "60s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "70",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s"
+        },
+        "useWorkflowBuildId": true
+      }
+    },
+    {
+      "eventId": "72",
+      "eventTime": "2026-12-20T14:26:00.937181Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1049367",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "71",
+        "identity": "drill-worker",
+        "requestId": "4b8078e6-a2f2-407d-8bb4-3b6ac75d20f7",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "73",
+      "eventTime": "2026-12-20T14:26:01.140501Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "1049368",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJSZWNvcmQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXA2IiwiT3V0Y29tZSI6InVubWF0Y2hlZCIsIkNhcHR1cmVkIjowLCJGb3JjZWQiOjgwMDAwfQ=="
+            }
+          ]
+        },
+        "scheduledEventId": "71",
+        "startedEventId": "72",
+        "identity": "drill-worker"
+      }
+    },
+    {
+      "eventId": "74",
+      "eventTime": "2026-12-20T14:26:01.140526Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1049369",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "drill-host:65c99fe2-1d68-4ba5-99fb-f4016d127bfa",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "card-auth"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "75",
+      "eventTime": "2026-12-20T14:26:01.183840Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1049373",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "74",
+        "identity": "drill-worker",
+        "requestId": "ecf8ee31-1158-4821-b408-41a23ad9aea6",
+        "historySizeBytes": "13476",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "76",
+      "eventTime": "2026-12-20T14:26:01.187290Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1049378",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "74",
+        "startedEventId": "75",
+        "identity": "drill-worker",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "77",
+      "eventTime": "2026-12-20T14:26:01.187357Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1049379",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "77",
+        "activityType": {
+          "name": "PlanClearing"
+        },
+        "taskQueue": {
+          "name": "card-auth",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJJRCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtcDEiLCJBdXRoSUQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLWExIiwiQ2FyZElEIjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMCIsIk1lcmNoYW50IjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMC1zaG9wIiwiQW1vdW50IjozMDAwMH0="
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "0s",
+        "scheduleToStartTimeout": "0s",
+        "startToCloseTimeout": "60s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "76",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s"
+        },
+        "useWorkflowBuildId": true
+      }
+    },
+    {
+      "eventId": "78",
+      "eventTime": "2026-12-20T14:26:01.187400Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1049382",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "77",
+        "identity": "drill-worker",
+        "requestId": "431a61d0-e618-4caa-a841-cad0601c9fbc",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "79",
+      "eventTime": "2026-12-20T14:26:01.193721Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "1049383",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJSZWNvcmQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXAxIiwiT3V0Y29tZSI6ImR1cGxpY2F0ZSIsIkNhcHR1cmVkIjowLCJGb3JjZWQiOjB9"
+            }
+          ]
+        },
+        "scheduledEventId": "77",
+        "startedEventId": "78",
+        "identity": "drill-worker"
+      }
+    },
+    {
+      "eventId": "80",
+      "eventTime": "2026-12-20T14:26:01.193744Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1049384",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "drill-host:65c99fe2-1d68-4ba5-99fb-f4016d127bfa",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "card-auth"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "81",
+      "eventTime": "2026-12-20T14:26:01.232972Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1049388",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "80",
+        "identity": "drill-worker",
+        "requestId": "32ad45de-24d6-40da-82d9-17d75959e0ba",
+        "historySizeBytes": "14397",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "82",
+      "eventTime": "2026-12-20T14:26:01.236077Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1049393",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "80",
+        "startedEventId": "81",
+        "identity": "drill-worker",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "83",
+      "eventTime": "2026-12-20T14:26:01.236146Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1049394",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "83",
+        "activityType": {
+          "name": "PlanClearing"
+        },
+        "taskQueue": {
+          "name": "card-auth",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJJRCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtcDciLCJBdXRoSUQiOiIiLCJDYXJkSUQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwIiwiTWVyY2hhbnQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXNob3AiLCJBbW91bnQiOjB9"
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "0s",
+        "scheduleToStartTimeout": "0s",
+        "startToCloseTimeout": "60s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "82",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s"
+        },
+        "useWorkflowBuildId": true
+      }
+    },
+    {
+      "eventId": "84",
+      "eventTime": "2026-12-20T14:26:01.236185Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1049397",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "83",
+        "identity": "drill-worker",
+        "requestId": "31d1197c-706a-4072-88ca-04f1d89ae719",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "85",
+      "eventTime": "2026-12-20T14:26:01.242573Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "1049398",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJSZWNvcmQiOiJkcmlsbC1jbGVhci0xNzk3Nzc2NzU5MDIzMTMwMDAwLXA3IiwiT3V0Y29tZSI6InJldHVybmVkIiwiQ2FwdHVyZWQiOjAsIkZvcmNlZCI6MH0="
+            }
+          ]
+        },
+        "scheduledEventId": "83",
+        "startedEventId": "84",
+        "identity": "drill-worker"
+      }
+    },
+    {
+      "eventId": "86",
+      "eventTime": "2026-12-20T14:26:01.242596Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1049399",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "drill-host:65c99fe2-1d68-4ba5-99fb-f4016d127bfa",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "card-auth"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "87",
+      "eventTime": "2026-12-20T14:26:01.284751Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1049417",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "86",
+        "identity": "drill-worker",
+        "requestId": "5c0980b0-ab49-43d9-8bf9-4b26ef774ae6",
+        "historySizeBytes": "15279",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        }
+      }
+    },
+    {
+      "eventId": "88",
+      "eventTime": "2026-12-20T14:26:01.286309Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1049430",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "86",
+        "startedEventId": "87",
+        "identity": "drill-worker",
+        "workerVersion": {
+          "buildId": "0fa40f745c71d3e429a2e9061a8c9418"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "89",
+      "eventTime": "2026-12-20T14:26:01.286326Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED",
+      "taskId": "1049431",
+      "workflowExecutionCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJGaWxlIjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMC1mMSIsIlJlY29yZHMiOjgsIlBvc3RlZCI6MTQ5MDAwLCJDb3VudHMiOnsiZHVwbGljYXRlIjoxLCJsYXRlIjoxLCJtYXRjaGVkIjoxLCJvdmVyIjoxLCJyZXR1cm5lZCI6MiwidW5tYXRjaGVkIjoyfSwiRXhjZXB0aW9ucyI6W3siUmVjb3JkIjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMC1wNSIsIk91dGNvbWUiOiJyZXR1cm5lZCIsIkNhcHR1cmVkIjowLCJGb3JjZWQiOjB9LHsiUmVjb3JkIjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMC1wMiIsIk91dGNvbWUiOiJvdmVyIiwiQ2FwdHVyZWQiOjIwMDAwLCJGb3JjZWQiOjQwMDB9LHsiUmVjb3JkIjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMC1wMyIsIk91dGNvbWUiOiJsYXRlIiwiQ2FwdHVyZWQiOjAsIkZvcmNlZCI6MTAwMDB9LHsiUmVjb3JkIjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMC1wNCIsIk91dGNvbWUiOiJ1bm1hdGNoZWQiLCJDYXB0dXJlZCI6MCwiRm9yY2VkIjo1MDAwfSx7IlJlY29yZCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtcDYiLCJPdXRjb21lIjoidW5tYXRjaGVkIiwiQ2FwdHVyZWQiOjAsIkZvcmNlZCI6ODAwMDB9LHsiUmVjb3JkIjoiZHJpbGwtY2xlYXItMTc5Nzc3Njc1OTAyMzEzMDAwMC1wMSIsIk91dGNvbWUiOiJkdXBsaWNhdGUiLCJDYXB0dXJlZCI6MCwiRm9yY2VkIjowfSx7IlJlY29yZCI6ImRyaWxsLWNsZWFyLTE3OTc3NzY3NTkwMjMxMzAwMDAtcDciLCJPdXRjb21lIjoicmV0dXJuZWQiLCJDYXB0dXJlZCI6MCwiRm9yY2VkIjowfV19"
+            }
+          ]
+        },
+        "workflowTaskCompletedEventId": "88"
+      }
+    }
+  ]
+}

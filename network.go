@@ -107,3 +107,18 @@ func authorizeAndCapture(ctx context.Context, c client.Client, id string, req Au
 	}
 	return dec, decided, ch.Get(ctx, nil)
 }
+
+// chargeOnce is authorizeAndCapture for an auth ID that may have run before:
+// a retry after the auth finished gets its answer instead of a second auth.
+func chargeOnce(ctx context.Context, c client.Client, id string, req AuthRequest) (Decision, error) {
+	dec, _, err := authorizeAndCapture(ctx, c, id, req)
+	var started *serviceerror.WorkflowExecutionAlreadyStarted
+	if errors.As(err, &started) {
+		var res AuthResult
+		if err := c.GetWorkflow(ctx, id, "").Get(ctx, &res); err != nil {
+			return Decision{}, err
+		}
+		return Decision{Approved: res.Status != StatusDeclined, Reason: res.Reason}, nil
+	}
+	return dec, err
+}

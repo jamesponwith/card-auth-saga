@@ -3,12 +3,10 @@ package main
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"time"
 
-	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
@@ -142,14 +140,5 @@ func (a *Activities) ChargeCard(ctx context.Context, authID string, req AuthRequ
 	if req.CardID, err = a.Config.CurrentNumber(ctx, req.CardID); err != nil {
 		return Decision{}, err
 	}
-	dec, _, err := authorizeAndCapture(ctx, a.Temporal, authID, req)
-	var started *serviceerror.WorkflowExecutionAlreadyStarted
-	if errors.As(err, &started) { // a retry after the declined auth finished: its answer stands
-		var res AuthResult
-		if err := a.Temporal.GetWorkflow(ctx, authID, "").Get(ctx, &res); err != nil {
-			return Decision{}, err
-		}
-		return Decision{Approved: res.Status != StatusDeclined, Reason: res.Reason}, nil
-	}
-	return dec, err
+	return chargeOnce(ctx, a.Temporal, authID, req)
 }

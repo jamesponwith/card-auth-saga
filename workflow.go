@@ -21,6 +21,7 @@ const (
 	RefundSignal        = "refund"
 	IncrementUpdate     = "increment"         // raises an open hold; returns false if the limit can't cover it
 	AuthorizeUpdate     = "authorize"         // returns the approve/decline decision; send with Update-with-Start
+	AuthQuery           = "auth"              // the auth's AuthView, also after it has finished
 	DefaultHoldFor      = 7 * 24 * time.Hour  // how long an uncaptured hold lives
 	DefaultRefundWindow = 30 * 24 * time.Hour // how long after capture refunds are accepted
 	DefaultRewardRate   = 1                   // points per $1 when the merchant has no partner rate
@@ -73,6 +74,10 @@ type AuthRequest struct {
 	RefundWindow time.Duration // zero means DefaultRefundWindow; disputes open in the same window
 	// Dispute deadlines; zero means DefaultMerchantResponse and DefaultDisputeReview.
 	MerchantResponse, DisputeReview time.Duration
+	// Forced is a presentment with no hold to capture (SPEC M23): the network
+	// has moved the money, so it skips the limit, status, block and velocity
+	// checks. The card must still exist.
+	Forced bool
 }
 
 // Capture is the payload of the capture signal or update. A final capture
@@ -81,6 +86,16 @@ type AuthRequest struct {
 type Capture struct {
 	Amount  int64 // cents
 	Partial bool
+	Record  string // the clearing record it settles, if any; each captures once (SPEC M23)
+}
+
+// AuthView is the auth query's answer: where the hold stands, and which
+// clearing records have captured it.
+type AuthView struct {
+	Phase   string // a phase while the hold is open, then a Status
+	Held    int64  // the open hold, cents
+	CardID  string // the account
+	Cleared []string
 }
 
 // Increment raises an open hold (hotel, car rental). ID makes it idempotent.
@@ -159,7 +174,7 @@ func AuthorizeWorkflow(ctx workflow.Context, req AuthRequest) (AuthResult, error
 			return AuthResult{}, err
 		}
 	}
-	if number.Replaced { // no attempt recorded: a thief on the old number can't trip the new one's velocity
+	if number.Replaced && !req.Forced { // no attempt recorded: a thief on the old number can't trip the new one's velocity
 		s.phase, s.reason = StatusDeclined, DeclineReplaced
 		return AuthResult{Status: StatusDeclined, Reason: s.reason}, nil
 	}
@@ -294,6 +309,7 @@ type authState struct {
 
 	held       int64           // open hold: the auth plus increments, less partial captures
 	increments map[string]bool // increment IDs claimed
+	cleared    []string        // clearing records captured, in order
 
 	captured, rate int64
 	refundsOpen    bool            // settlement rewards posted
@@ -312,6 +328,9 @@ type authState struct {
 
 func (s *authState) registerUpdates(ctx workflow.Context) error {
 	return errors.Join(
+		workflow.SetQueryHandler(ctx, AuthQuery, func() (AuthView, error) {
+			return AuthView{s.phase, s.held, s.req.CardID, s.cleared}, nil
+		}),
 		workflow.SetUpdateHandler(ctx, AuthorizeUpdate, func(ctx workflow.Context) (Decision, error) {
 			err := workflow.Await(ctx, func() bool { return s.phase != phaseDeciding })
 			if s.reversing && s.phase != StatusDeclined {
@@ -365,6 +384,9 @@ func (s *authState) checkCapture(c Capture) error {
 	if c.Amount <= 0 || c.Amount > s.held {
 		return fmt.Errorf("capture %d outside the %d hold", c.Amount, s.held)
 	}
+	if c.Record != "" && slices.Contains(s.cleared, c.Record) {
+		return fmt.Errorf("clearing record %q already captured", c.Record)
+	}
 	return s.checkHeld()
 }
 
@@ -375,6 +397,9 @@ func (s *authState) capture(ctx workflow.Context, c Capture) error {
 	}
 	ctx = withLedger(ctx)
 	s.phase = phaseBusy
+	if c.Record != "" { // claimed now; a capture that fails can't be cleared again, and the record goes forced
+		s.cleared = append(s.cleared, c.Record)
+	}
 	rest := s.held - c.Amount
 	if c.Partial {
 		rest = 0
@@ -543,6 +568,9 @@ func (a *Activities) PlaceHold(ctx context.Context, req AuthRequest) (bool, erro
 	}
 	if !known {
 		return false, temporal.NewNonRetryableApplicationError("unknown card", DeclineUnknownCard, nil)
+	}
+	if req.Forced { // already paid to the network: no check can refuse it, and it isn't an attempt
+		return true, a.Ledger.Post(ctx, stepKey(ctx, "hold"), Entry{holdsAccount(req.CardID), req.Amount}, Entry{openToBuyAccount(req.CardID), -req.Amount})
 	}
 	switch status, _, err := a.Config.CardStatus(ctx, req.CardID); {
 	case err != nil:

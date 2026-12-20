@@ -17,6 +17,7 @@
 //	card-auth-saga subscribe <id> <card> <merchant> <cents>   charge the card every 30 days, from now
 //	card-auth-saga unsubscribe <id>               stop a subscription's future charges
 //	card-auth-saga subscriptions <card>           list the card's live subscriptions and blocked merchants (MySQL)
+//	card-auth-saga clear <file-id> <records.csv>  post the network's presentments: id,auth-id,card,merchant,cents
 package main
 
 import (
@@ -62,6 +63,9 @@ func run(ctx context.Context, args []string, env func(string) string) error {
 	}
 	if len(args) > 0 && args[0] == "authorize" {
 		return authorizeCmd(ctx, args, temporalOptions)
+	}
+	if len(args) > 0 && args[0] == "clear" {
+		return clearCmd(ctx, args, temporalOptions)
 	}
 	var cmd adminCmd
 	if len(args) > 0 {
@@ -135,6 +139,7 @@ func run(ctx context.Context, args []string, env func(string) string) error {
 	w.RegisterWorkflow(StatementWorkflow)
 	w.RegisterWorkflow(AuditWorkflow)
 	w.RegisterWorkflow(SubscriptionWorkflow)
+	w.RegisterWorkflow(ClearingWorkflow)
 	acts.Temporal = c
 	w.RegisterActivity(acts)
 	if err := ensureCardIDAttribute(ctx, c, temporalOptions.Namespace); err != nil {
@@ -148,7 +153,7 @@ func run(ctx context.Context, args []string, env func(string) string) error {
 	return w.Run(stopped) // until ctx is cancelled: SIGINT or SIGTERM in main
 }
 
-var errUsage = errors.New("usage: card-auth-saga [set-limit <card> <cents> | set-apr <card> <basis-points> | set-rate <merchant> <points-per-dollar> | freeze|unfreeze|close <card> | replace <card> <new-number> | block|unblock <card> <merchant> | authorize <auth-id> <card> <merchant> <cents> | subscribe <id> <card> <merchant> <cents> | unsubscribe <id> | subscriptions <card> | audit]")
+var errUsage = errors.New("usage: card-auth-saga [set-limit <card> <cents> | set-apr <card> <basis-points> | set-rate <merchant> <points-per-dollar> | freeze|unfreeze|close <card> | replace <card> <new-number> | block|unblock <card> <merchant> | authorize <auth-id> <card> <merchant> <cents> | subscribe <id> <card> <merchant> <cents> | unsubscribe <id> | subscriptions <card> | clear <file-id> <records.csv> | audit]")
 
 // adminCmd applies a parsed admin command. Temporal options reach set-limit,
 // which also starts the card's statements.
@@ -314,6 +319,49 @@ func authorizeCmd(ctx context.Context, args []string, opts client.Options) error
 	return nil
 }
 
+// clearCmd posts a clearing file and prints its report. A file ID runs once:
+// running it again prints the first report.
+func clearCmd(ctx context.Context, args []string, opts client.Options) error {
+	if len(args) != 3 || slices.Contains(args[1:], "") {
+		return errUsage
+	}
+	f, err := os.Open(args[2])
+	if err != nil {
+		return err
+	}
+	records, err := parseClearingFile(f)
+	_ = f.Close()
+	if err != nil {
+		return fmt.Errorf("clear %s: %w", args[2], err)
+	}
+	c, err := client.Dial(opts)
+	if err != nil {
+		return fmt.Errorf("dial temporal: %w", err)
+	}
+	defer c.Close()
+	run, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: ClearingWorkflowID(args[1]), TaskQueue: TaskQueue,
+		WorkflowIDReusePolicy: enumspb.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE}, ClearingWorkflow, ClearingFile{ID: args[1], Records: records})
+	var rep ClearingReport
+	if err == nil {
+		err = run.Get(ctx, &rep)
+	}
+	if err != nil {
+		return fmt.Errorf("clear %s: %w", args[1], err)
+	}
+	fmt.Printf("clearing %s: %d records, %s posted\n", rep.File, rep.Records, dollars(rep.Posted))
+	var counts []string
+	for _, o := range clearOutcomes {
+		counts = append(counts, fmt.Sprintf("%s %d", o, rep.Counts[o]))
+	}
+	fmt.Println(" ", strings.Join(counts, ", "))
+	for _, e := range rep.Exceptions {
+		fmt.Printf("  %s\t%s\tcaptured %s, forced %s\n", e.Record, e.Outcome, dollars(e.Captured), dollars(e.Forced))
+	}
+	return nil
+}
+
+func dollars(cents int64) string { return fmt.Sprintf("$%d.%02d", cents/100, cents%100) }
+
 // subscriptionCmd starts a subscription, which charges at once and then every
 // cycle, or cancels one. A subscription ID is used once, ever.
 func subscriptionCmd(ctx context.Context, args []string, opts client.Options) error {
@@ -382,7 +430,7 @@ func listSubscriptions(ctx context.Context, l *MySQLLedger, opts client.Options,
 		if err != nil {
 			return fmt.Errorf("query %s: %w", w.GetExecution().GetWorkflowId(), err)
 		}
-		lines = append(lines, fmt.Sprintf("%s\t%s\t$%d.%02d\t%s", v.Terms.ID, v.Terms.Merchant, v.Terms.Amount/100, v.Terms.Amount%100, v.Status))
+		lines = append(lines, fmt.Sprintf("%s\t%s\t%s\t%s", v.Terms.ID, v.Terms.Merchant, dollars(v.Terms.Amount), v.Status))
 	}
 	slices.Sort(lines)
 	if len(lines) == 0 {
