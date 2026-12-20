@@ -26,7 +26,9 @@ ensure_app() {
   }
 }
 ensure_volume() { # app, volume, size in GB
-  flyctl volumes list -a "$1" --json | grep -q "\"name\": *\"$2\"" ||
+  # grep, not grep -q: one that stops at its match leaves flyctl to die of
+  # SIGPIPE, and under pipefail that reads as "no volume", so it made another.
+  flyctl volumes list -a "$1" --json | grep "\"name\": *\"$2\"" >/dev/null ||
     flyctl volumes create "$2" -a "$1" --region "$region" --size "$3" --yes
   # Daily snapshots kept two weeks; restore-drill.sh proves they restore.
   local id
