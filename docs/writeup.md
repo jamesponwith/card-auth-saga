@@ -91,6 +91,7 @@ history:
 | Decision in time | An approval inside the deadline, then a reversal | The $400 hold stands, then is released |
 | Points redemption | Redeem 2,000 of 3,000 points, then 1,500 of the 1,000 left | A $20 statement credit; the second redemption refused |
 | Clearing | A file of eight presentments: a stranger on an open hold's auth ID, an exact match, a tip over the hold, one after expiry, one never authorized, one past the limit, a resend, a zero. Then the file again, and four records in a new file | Each posts once: $1,490 against a $1,000 limit, 1,490 points; the stranger returned; both resends `duplicate`; a forced post refunds like any auth |
+| Clearing after the last statement | A closed card's statements end; a $50 presentment clears afterwards, and $10 on a card that never had statements | Billing resumes at statement 1; the other card gets no statements |
 | Subscription controls (MySQL) | Subscriptions signed up on the old and new numbers; a merchant blocked mid-subscription, then unblocked | Both listed under the account; the blocked merchant's subscription `ended` (`MerchantBlocked`) at its next charge; its auths decline until unblocked |
 
 M8 changed which activities a capture runs, so it is the first change those recordings had to
@@ -167,6 +168,9 @@ Each safeguard was removed on purpose to confirm a test notices:
 | Clearing: the auth must be on the presentment's card | clearing drill: a stranger's $10 captured from another card's hold |
 | Clearing: an auth that isn't holding makes the record late | clearing drill: an expired auth's presentment reported `over` |
 | Forced posts skip the limit, status, block and velocity checks, and post on a replaced number | `TestForcedPresentment`: money the network paid, declined |
+| A forced post restarts a closed card's ended statements | drill: $50 posted, no statement running |
+| Restarted statements carry on the numbering | drill: billing restarts at statement 0, whose ledger keys are spent |
+| A card that never had statements gets none | drill: the never-billed card starts billing |
 | Every auth tags itself with its card | *auth tags CardID*; audit drill: an orphan reported for a card whose auth is running |
 | Orphaned holds are found, but not while untagged auths run | audit drill: a stray hold missed, or reported despite an untagged auth |
 | A closed card's statements wait for its last running auth | audit drill: statements end with an auth still open |

@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"time"
 
+	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/temporal"
@@ -189,7 +190,45 @@ func (a *Activities) ApplyClearing(ctx context.Context, r Presentment, plan Clea
 		return out, nil
 	}
 	out.Forced = rest
-	return out, nil
+	return out, a.resumeBilling(ctx, r.CardID)
+}
+
+// resumeBilling restarts a closed card's statements if they ended before a
+// forced post landed, so the new balance is billed. Numbering carries on
+// from the last statement: ledger keys and paid memos are per statement
+// number, and restarting at 1 would collide with them. Statements that never
+// started (the in-memory demo) or were terminated stay as they are.
+// ponytail: a post landing in the last workflow task of the statement's final
+// close sees it running and restarts nothing; an audit check for a closed card
+// holding money with no running statement would catch that.
+func (a *Activities) resumeBilling(ctx context.Context, number string) error {
+	account, _, err := a.Config.CardAccount(ctx, number)
+	if err != nil {
+		return err
+	}
+	id := StatementWorkflowID(account)
+	d, err := a.Temporal.DescribeWorkflowExecution(ctx, id, "")
+	var missing *serviceerror.NotFound
+	switch {
+	case errors.As(err, &missing):
+		return nil
+	case err != nil:
+		return err
+	case d.GetWorkflowExecutionInfo().GetStatus() != enumspb.WORKFLOW_EXECUTION_STATUS_COMPLETED:
+		return nil
+	}
+	var last Statement // the ended run's input: it closed statement N+1 with nothing owed
+	q, err := a.Temporal.QueryWorkflow(ctx, id, "", StatementQuery)
+	if err == nil {
+		err = q.Get(&last)
+	}
+	if err != nil {
+		return err
+	}
+	_, err = a.Temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: id, TaskQueue: TaskQueue,
+		WorkflowIDConflictPolicy: enumspb.WORKFLOW_ID_CONFLICT_POLICY_USE_EXISTING}, // a concurrent restart attaches
+		StatementWorkflow, StatementTerms{CardID: account}, Statement{N: last.N + 1})
+	return err
 }
 
 // parseClearingFile reads presentments, one per CSV line:

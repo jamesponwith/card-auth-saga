@@ -27,6 +27,7 @@ import (
 
 	enumspb "go.temporal.io/api/enums/v1"
 	historypb "go.temporal.io/api/history/v1"
+	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/api/temporalproto"
 	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
@@ -922,6 +923,53 @@ func TestDrills(t *testing.T) {
 		d.expectBalances(0, 69_000, 690)
 		d.replay(c.GetWorkflow(ctx, ForcedAuthID(d.card+"-p2"), ""))
 		d.replay(c.GetWorkflow(ctx, ClearingWorkflowID(d.card+"-f1"), "")) // last: the golden history is the file's
+	})
+
+	t.Run("clearing after the last statement", func(t *testing.T) {
+		d := newDrill(t, c, "clear-closed", nil)
+		d.acts.Temporal = c
+		never := d.card + "-never" // a card whose statements never started
+		d.acts.Config = StaticConfig{Limits: map[string]int64{d.card: 100_000, never: 100_000}, Statuses: map[string]string{d.card: CardClosed}}
+		d.startWorker()
+		ctx := context.Background()
+		id := StatementWorkflowID(d.card)
+		t.Cleanup(func() { _ = c.TerminateWorkflow(ctx, id, "", "drill done") })
+		// The closed card owes nothing, so its first close is its last.
+		run, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: id, TaskQueue: TaskQueue}, StatementWorkflow,
+			StatementTerms{CardID: d.card, Cycle: time.Second, Grace: 500 * time.Millisecond, Day: 100 * time.Millisecond}, Statement{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := run.Get(ctx, nil); err != nil {
+			t.Fatalf("statements didn't end: %v", err)
+		}
+
+		// A hotel clears two weeks after checkout.
+		rep, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: ClearingWorkflowID(d.card), TaskQueue: TaskQueue}, ClearingWorkflow,
+			ClearingFile{ID: d.card, Records: []Presentment{{d.card + "-p1", "", d.card, d.merchant, 5_000}, {d.card + "-p2", "", never, never + "-shop", 1_000}}})
+		var report ClearingReport
+		if err == nil {
+			err = rep.Get(ctx, &report)
+		}
+		if err != nil || report.Posted != 6_000 {
+			t.Fatalf("clearing = %+v, %v; want $60 forced", report, err)
+		}
+		d.expectBalances(0, 5_000, 50)
+
+		// Billing resumes at the next statement, not at 1, whose ledger keys are spent.
+		var st Statement
+		q, err := c.QueryWorkflow(ctx, id, "", StatementQuery)
+		if err == nil {
+			err = q.Get(&st)
+		}
+		if desc, derr := c.DescribeWorkflowExecution(ctx, id, ""); err != nil || derr != nil ||
+			desc.GetWorkflowExecutionInfo().GetStatus() != enumspb.WORKFLOW_EXECUTION_STATUS_RUNNING || st.N != 1 {
+			t.Errorf("statements after the late presentment: running %v, statement %+v (%v, %v); want running from statement 1", desc.GetWorkflowExecutionInfo().GetStatus(), st, err, derr)
+		}
+		var missing *serviceerror.NotFound
+		if _, err := c.DescribeWorkflowExecution(ctx, StatementWorkflowID(never), ""); !errors.As(err, &missing) {
+			t.Errorf("a card that was never billed got statements: %v", err)
+		}
 	})
 
 	t.Run("update with start declined", func(t *testing.T) {

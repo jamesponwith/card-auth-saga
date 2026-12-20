@@ -394,8 +394,11 @@ record is planned, then applied, one at a time:
   retention). A file is one workflow input (2MB, ~15k records). Split shipments clear as one
   `matched` record, then the later ones as `late`. All the money is right, but the hold is released at
   the first one.
-- **Gap:** a presentment on a closed card whose statements have ended posts a balance no statement
-  bills. Tracked as its own bead.
+- **Billing resumes.** A closed card's statements end once it owes nothing (M16), but a presentment
+  can land after that. A forced post restarts them if they ended (`COMPLETED`), at the next statement
+  number, because ledger keys and paid memos are per statement number. A card that never had
+  statements, or whose statements were terminated, is left alone. Accepted race: a post landing
+  during the final close's last workflow task restarts nothing.
 - Old runs replay unchanged. The `auth` query records nothing, and `Forced` and `Capture.Record` are
   zero in every earlier history.
 
