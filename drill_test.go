@@ -214,6 +214,13 @@ func TestDrills(t *testing.T) {
 			t.Errorf("posted = %d, want %d", got, want.Balance)
 		}
 		d.expectBalances(0, want.Balance, 0)
+		// Both closes are kept, at least a cycle apart. Statement 1 was closed after the
+		// payment, so nothing counts as paid against it.
+		hist, err := d.l.Statements(ctx, d.card)
+		if err != nil || len(hist) < 2 || hist[0].Statement != (Statement{N: 1, Balance: 49_000, MinDue: 2_500}) || hist[1].Statement != want ||
+			hist[1].ClosedAt.Sub(hist[0].ClosedAt) < time.Second || hist[0].DueAt.Sub(hist[0].ClosedAt) != 400*time.Millisecond {
+			t.Errorf("history = %+v, %v; want statements 1 and 2, at least a 1s cycle apart (the dev server's timers are coarse), due 400ms after close", hist, err)
+		}
 		// The run that closed statement 2 is complete: replay it.
 		cur := d.c.GetWorkflow(ctx, id, "")
 		d.replay(d.c.GetWorkflow(ctx, id, d.previousRun(id, cur.GetRunID())))

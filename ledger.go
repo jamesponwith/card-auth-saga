@@ -39,6 +39,19 @@ type Ledger interface {
 	// and just after the card's previous attempt, so arrival order is time
 	// order and a burst is counted exactly. A retry gets the same count.
 	RecordAttempt(ctx context.Context, card, id string, at time.Time, window time.Duration) (int, error)
+	// SaveStatement keeps a closed statement, once per card and number: a
+	// retry changes nothing.
+	SaveStatement(ctx context.Context, card string, r StatementRecord) error
+	// Statements is the card's kept statements, oldest first, each with what
+	// it has been paid so far.
+	Statements(ctx context.Context, card string) ([]StatementRecord, error)
+}
+
+// StatementRecord is a closed statement as the card's history keeps it (SPEC
+// M25). Paid is read from the statement's paid account, so it stays current.
+type StatementRecord struct {
+	Statement
+	ClosedAt, DueAt time.Time
 }
 
 func balanced(entries []Entry) bool {
@@ -81,10 +94,36 @@ type MemLedger struct {
 	balances map[string]int64
 	posted   map[string]bool                 // idempotency keys already applied
 	attempts map[string]map[string]time.Time // card → auth ID → first seen
+	stmts    map[string]map[int]StatementRecord
 }
 
 func NewMemLedger() *MemLedger {
-	return &MemLedger{balances: map[string]int64{}, posted: map[string]bool{}, attempts: map[string]map[string]time.Time{}}
+	return &MemLedger{balances: map[string]int64{}, posted: map[string]bool{}, attempts: map[string]map[string]time.Time{}, stmts: map[string]map[int]StatementRecord{}}
+}
+
+func (l *MemLedger) SaveStatement(_ context.Context, card string, r StatementRecord) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.stmts[card] == nil {
+		l.stmts[card] = map[int]StatementRecord{}
+	}
+	if _, ok := l.stmts[card][r.N]; !ok {
+		r.Paid = 0
+		l.stmts[card][r.N] = r
+	}
+	return nil
+}
+
+func (l *MemLedger) Statements(_ context.Context, card string) ([]StatementRecord, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var out []StatementRecord
+	for _, n := range slices.Sorted(maps.Keys(l.stmts[card])) {
+		r := l.stmts[card][n]
+		r.Paid = l.balances[paidAccount(card, n)]
+		out = append(out, r)
+	}
+	return out, nil
 }
 
 func (l *MemLedger) RecordAttempt(_ context.Context, card, id string, at time.Time, window time.Duration) (int, error) {

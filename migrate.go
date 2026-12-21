@@ -84,6 +84,19 @@ var migrations = [][]string{
 	{ // 9: what each card's statements pay on their due date (SPEC M24)
 		`ALTER TABLE cards ADD COLUMN autopay VARCHAR(8) NOT NULL DEFAULT 'off' CHECK (autopay IN ('off', 'min', 'full'))`,
 	},
+	{ // 10: every closed statement, for the card's history (SPEC M25)
+		`CREATE TABLE IF NOT EXISTS statements (
+			card      VARCHAR(191) NOT NULL,
+			n         INT NOT NULL,
+			balance   BIGINT NOT NULL,
+			min_due   BIGINT NOT NULL,
+			fees      BIGINT NOT NULL,
+			interest  BIGINT NOT NULL,
+			closed_us BIGINT NOT NULL, -- unix microseconds, as attempts.at_us
+			due_us    BIGINT NOT NULL,
+			PRIMARY KEY (card, n)
+		)`,
+	},
 }
 
 // mysqlDupColumn is ADD COLUMN on a column that exists: MySQL has no

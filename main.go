@@ -17,6 +17,7 @@
 //	card-auth-saga authorize <auth-id> <card> <merchant> <cents>   play the network: decide in 2s, or reverse
 //	card-auth-saga subscribe <id> <card> <merchant> <cents>   charge the card every 30 days, from now
 //	card-auth-saga unsubscribe <id>               stop a subscription's future charges
+//	card-auth-saga statements <card>              list the card's closed statements and what each has been paid (MySQL)
 //	card-auth-saga subscriptions <card>           list the card's live subscriptions and blocked merchants (MySQL)
 //	card-auth-saga clear <file-id> <records.csv>  post the network's presentments: id,auth-id,card,merchant,cents
 package main
@@ -95,7 +96,7 @@ func run(ctx context.Context, args []string, env func(string) string) error {
 			if err := cmd(ctx, l, temporalOptions); err != nil {
 				return err
 			}
-			if args[0] != "subscriptions" { // a listing is its own answer
+			if args[0] != "subscriptions" && args[0] != "statements" { // a listing is its own answer
 				fmt.Println("ok:", strings.Join(args, " ")) // a silent success reads as nothing happened
 			}
 			return nil
@@ -154,7 +155,7 @@ func run(ctx context.Context, args []string, env func(string) string) error {
 	return w.Run(stopped) // until ctx is cancelled: SIGINT or SIGTERM in main
 }
 
-var errUsage = errors.New("usage: card-auth-saga [set-limit <card> <cents> | set-apr <card> <basis-points> | set-autopay <card> off|min|full | set-rate <merchant> <points-per-dollar> | freeze|unfreeze|close <card> | replace <card> <new-number> | block|unblock <card> <merchant> | authorize <auth-id> <card> <merchant> <cents> | subscribe <id> <card> <merchant> <cents> | unsubscribe <id> | subscriptions <card> | clear <file-id> <records.csv> | audit]")
+var errUsage = errors.New("usage: card-auth-saga [set-limit <card> <cents> | set-apr <card> <basis-points> | set-autopay <card> off|min|full | set-rate <merchant> <points-per-dollar> | freeze|unfreeze|close <card> | replace <card> <new-number> | block|unblock <card> <merchant> | authorize <auth-id> <card> <merchant> <cents> | subscribe <id> <card> <merchant> <cents> | unsubscribe <id> | subscriptions <card> | statements <card> | clear <file-id> <records.csv> | audit]")
 
 // adminCmd applies a parsed admin command. Temporal options reach set-limit,
 // which also starts the card's statements.
@@ -166,6 +167,11 @@ type adminCmd func(context.Context, *MySQLLedger, client.Options) error
 func admin(args []string) (adminCmd, error) {
 	if args[0] == "subscriptions" && len(args) == 2 && args[1] != "" {
 		return onAccount(args[1], listSubscriptions), nil
+	}
+	if args[0] == "statements" && len(args) == 2 && args[1] != "" {
+		return onAccount(args[1], func(ctx context.Context, l *MySQLLedger, _ client.Options, account string) error {
+			return printStatements(ctx, l, account)
+		}), nil
 	}
 	statuses := map[string]string{"freeze": CardFrozen, "unfreeze": CardActive, "close": CardClosed}
 	if status, ok := statuses[args[0]]; ok && len(args) == 2 && args[1] != "" {
@@ -365,7 +371,31 @@ func clearCmd(ctx context.Context, args []string, opts client.Options) error {
 	return nil
 }
 
-func dollars(cents int64) string { return fmt.Sprintf("$%d.%02d", cents/100, cents%100) }
+func dollars(cents int64) string {
+	sign := ""
+	if cents < 0 { // a credit
+		sign, cents = "-", -cents
+	}
+	return fmt.Sprintf("%s$%d.%02d", sign, cents/100, cents%100)
+}
+
+// printStatements lists the card's closed statements, oldest first, with what
+// each has been paid so far.
+func printStatements(ctx context.Context, l Ledger, card string) error {
+	rs, err := l.Statements(ctx, card)
+	if err != nil {
+		return err
+	}
+	if len(rs) == 0 {
+		fmt.Println("no statements")
+	}
+	day := func(t time.Time) string { return t.UTC().Format(time.DateOnly) }
+	for _, r := range rs {
+		fmt.Printf("s%d\tclosed %s\tdue %s\tbalance %s\tminimum %s\tfees %s\tinterest %s\tpaid %s\n", r.N, day(r.ClosedAt), day(r.DueAt),
+			dollars(r.Balance), dollars(r.MinDue), dollars(r.Fees), dollars(r.Interest), dollars(r.Paid))
+	}
+	return nil
+}
 
 // subscriptionCmd starts a subscription, which charges at once and then every
 // cycle, or cancels one. A subscription ID is used once, ever.

@@ -78,7 +78,7 @@ history:
 | Update-with-Start, sent twice | The caller starts the auth and waits on the `authorize` update; a retry reuses the auth ID | `true` both times, one hold |
 | Update-with-Start, declined | An over-limit auth | `false`, then the workflow closes as declined |
 | Increments and split capture | +$200 increment approved, +$500 declined by the limit, $300 partial capture, $250 final capture | $550 captured, the last $50 released, 550 points |
-| Statement cycles | 1s cycles of ten 100ms days: pay $10 in the first (sent twice, one update ID), then pay nothing | One payment; $25 fee on day 4; $3.47 interest on the daily balances; next statement $518.47; the closed run replays |
+| Statement cycles | 1s cycles of ten 100ms days: pay $10 in the first (sent twice, one update ID), then pay nothing | One payment; $25 fee on day 4; $3.47 interest on the daily balances; next statement $518.47; both statements kept in the history; the closed run replays |
 | Autopay | A card on full autopay owes $500 at its first close | Paid in full on day 4: no fee, no interest; statement 2 owes nothing; the closed run replays |
 | Disputes | Seconds-long deadlines: one dispute contested and won, one the merchant never answers, one contested and lost | $250 charged back, $50 rebilled, 150 points kept; the history replays |
 | Worker process | `run` as `main` calls it: ops port taken, then started, probed, cancelled | Refuses to start without its ops port; `/healthz` ok with the version; SDK metrics served; stops on cancel and closes the port |
@@ -172,6 +172,7 @@ Each safeguard was removed on purpose to confirm a test notices:
 | A forced post restarts a closed card's ended statements | drill: $50 posted, no statement running |
 | Restarted statements carry on the numbering | drill: billing restarts at statement 0, whose ledger keys are spent |
 | A card that never had statements gets none | drill: the never-billed card starts billing |
+| Each close keeps its statement once, with close and due dates; history lists oldest first with paid read live | `TestStatementHistoryKept`, `TestLedgerStatements` (memory and MySQL): history not kept, a wrong due date, a retry overwriting, paid not read, newest first |
 | Autopay pays before the late fee, net of what's been paid, minimum or full | `TestStatementAutopay`: the fee charged, autopay skipped, paid twice, or full paid as min |
 | A cardholder's payment can't take autopay's ID | `TestStatementAutopay`: autopay posts nothing and the fee lands |
 | Every auth tags itself with its card | *auth tags CardID*; audit drill: an orphan reported for a card whose auth is running |

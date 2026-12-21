@@ -132,6 +132,7 @@ for 30 days, 25 days and 1 day:
 go run . set-limit card-1 100000   # creates the card and starts statement:card-1
 go run . set-apr card-1 1999       # 19.99% APR from the next statement (default 24.99%)
 go run . set-autopay card-1 full   # pay each statement in full on its due date (min: the minimum; off)
+go run . statements card-1         # every closed statement, oldest first, with what each has been paid
 go run . freeze card-1             # new auths decline (Reason Frozen); holds already placed still settle
 go run . unfreeze card-1
 go run . close card-1              # final: declines (Closed); statements end once nothing is owed or held
