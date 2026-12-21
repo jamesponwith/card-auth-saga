@@ -108,10 +108,12 @@ Before capture, `--name reverse` voids the hold; with no signal it expires after
 
 Dispute a captured charge while refunds are open (SPEC.md, M13). The credit lands at once, the
 merchant has 45 days to accept or contest, and a contested dispute goes to an analyst for 30 days. A
-missed deadline goes to the cardholder:
+missed deadline goes to the cardholder. Each dispute names its reason (SPEC.md, M26): `fraud` and
+`duplicate` cover the whole rest of the charge; `not-received`, `not-as-described` and
+`credit-not-processed` can be partial:
 
 ```sh
-temporal workflow update execute --workflow-id auth-1 --name dispute --input '{"ID":"d1","Amount":5000}'
+temporal workflow update execute --workflow-id auth-1 --name dispute --input '{"ID":"d1","Amount":5000,"Reason":"not-received"}'
 temporal workflow update execute --workflow-id auth-1 --name merchant-response --input '{"DisputeID":"d1","Accept":false}'
 temporal workflow update execute --workflow-id auth-1 --name resolve-dispute --input '{"DisputeID":"d1","CardholderWins":true}'
 temporal workflow query --workflow-id auth-1 --name disputes

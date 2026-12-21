@@ -300,11 +300,11 @@ func TestDrills(t *testing.T) {
 			arg      any
 		}{
 			{CaptureSignal, "c1", Capture{Amount: 40_000}},
-			{DisputeUpdate, "d1", Dispute{ID: "d1", Amount: 15_000}}, // contested, cardholder wins
+			{DisputeUpdate, "d1", Dispute{ID: "d1", Amount: 15_000, Reason: ReasonNotAsDescribed}}, // contested, cardholder wins
 			{MerchantResponseUpdate, "d1-response", MerchantResponse{DisputeID: "d1", Accept: false}},
 			{ResolveDisputeUpdate, "d1-ruling", Ruling{DisputeID: "d1", CardholderWins: true}},
-			{DisputeUpdate, "d2", Dispute{ID: "d2", Amount: 10_000}}, // the merchant never answers
-			{DisputeUpdate, "d3", Dispute{ID: "d3", Amount: 5_000}},  // contested, merchant wins
+			{DisputeUpdate, "d2", Dispute{ID: "d2", Amount: 10_000, Reason: ReasonNotReceived}},       // the merchant never answers
+			{DisputeUpdate, "d3", Dispute{ID: "d3", Amount: 5_000, Reason: ReasonCreditNotProcessed}}, // contested, merchant wins
 			{MerchantResponseUpdate, "d3-response", MerchantResponse{DisputeID: "d3", Accept: false}},
 			{ResolveDisputeUpdate, "d3-ruling", Ruling{DisputeID: "d3", CardholderWins: false}},
 		}

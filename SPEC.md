@@ -439,6 +439,24 @@ one row per card and statement number).
 - History starts with this change: statements closed before it aren't recovered. Old runs replay
   unchanged (`GetVersion("statement-history")`), and the statement golden history from before is kept.
 
+## Dispute reasons (M26)
+
+Every new dispute names its reason (`Dispute.Reason`), as a network's dispute does:
+
+| Reason | The cardholder says | Amount |
+|---|---|---|
+| `fraud` | they didn't make the purchase | all that's left of the charge |
+| `duplicate` | it was charged twice, and this is the copy | all that's left of the charge |
+| `not-received` | it never arrived | any part |
+| `not-as-described` | it arrived, but not as sold | any part |
+| `credit-not-processed` | the merchant promised a refund that never came | any part |
+
+- "All that's left" is the capture less refunds and other disputes. A partial fraud or duplicate claim
+  makes no sense, so the update rejects it.
+- The `disputes` query shows each dispute's reason.
+- Only the update's validator checks the reason. The handler runs again on replay, and disputes opened
+  before reasons have none, so it doesn't check, and the dispute golden history replays unchanged.
+
 ## Non-goals
 
 - Real card networks (ISO 8583), PCI scope, or real money.
@@ -473,6 +491,7 @@ one row per card and statement number).
 - **M23**: Clearing: post every presentment once, matched to its auth or forced (ADR 0012).
 - **M24**: Autopay: a statement pays its minimum or full balance on the due date.
 - **M25**: Statement history: every closed statement kept and listed, with what it has been paid.
+- **M26**: Dispute reasons: every dispute names one; fraud and duplicate claims cover the whole charge.
 
 ## Success criteria
 

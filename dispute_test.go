@@ -11,7 +11,7 @@ import (
 )
 
 func dispute(at time.Duration, id string, amount int64) signal {
-	return signal{at, DisputeUpdate, Dispute{ID: id, Amount: amount}}
+	return signal{at, DisputeUpdate, Dispute{ID: id, Amount: amount, Reason: ReasonNotAsDescribed}}
 }
 
 func respond(at time.Duration, id string, accept bool) signal {
@@ -169,8 +169,8 @@ func TestDisputesQuery(t *testing.T) {
 			}
 		}, at)
 	}
-	d1 := DisputeState{ID: "d1", Amount: 15_000}
-	d2 := DisputeState{ID: "d2", Amount: 5_000}
+	d1 := DisputeState{ID: "d1", Amount: 15_000, Reason: ReasonNotAsDescribed}
+	d2 := DisputeState{ID: "d2", Amount: 5_000, Reason: ReasonNotAsDescribed}
 	at := func(d DisputeState, stage string) DisputeState { d.Stage = stage; return d }
 	check(2*hr+time.Minute, at(d1, StageAwaitingMerchant))
 	check(3*hr+time.Minute, at(d1, StageUnderReview))
@@ -232,7 +232,7 @@ func TestDisputeReturnsAfterCredit(t *testing.T) {
 					t.Errorf("posted = %d when the dispute returned, want the credit in (25000)", got)
 				}
 			},
-		}, Dispute{ID: "d1", Amount: 15_000})
+		}, Dispute{ID: "d1", Amount: 15_000, Reason: ReasonNotReceived})
 	}, 2*hr)
 
 	env.ExecuteWorkflow(AuthorizeWorkflow, auth("card-1", 40_000))
@@ -304,5 +304,42 @@ func TestMerchantResponseAtTheDeadline(t *testing.T) {
 	checkSteps(t, steps, got)
 	if want := map[string]string{"ok": StageUnderReview, "rejected": StageCardholderWon, "error": StageCardholderWon}[outcome]; stage != want {
 		t.Errorf("response at the deadline answered %q but the dispute is %s, want %s", outcome, stage, want)
+	}
+}
+
+// A dispute needs a reason. A fraud or duplicate claim disowns the charge, so
+// it covers all that refunds and other disputes left (SPEC M26).
+func TestDisputeReasons(t *testing.T) {
+	why := func(at time.Duration, id string, amount int64, reason string) signal {
+		return signal{at, DisputeUpdate, Dispute{ID: id, Amount: amount, Reason: reason}}
+	}
+	tests := []struct {
+		name  string
+		steps []step
+	}{
+		{"no reason", []step{upd(why(2*hr, "d1", 5_000, ""), "rejected")}},
+		{"unknown reason", []step{upd(why(2*hr, "d1", 5_000, "changed-my-mind"), "rejected")}},
+		{"partial claims may be partial", []step{upd(why(2*hr, "d1", 5_000, ReasonNotReceived), "ok"),
+			upd(why(2*hr, "d2", 5_000, ReasonNotAsDescribed), "ok"), upd(why(2*hr, "d3", 5_000, ReasonCreditNotProcessed), "ok")}},
+		{"fraud on the whole charge", []step{upd(why(2*hr, "d1", 40_000, ReasonFraud), "ok")}},
+		{"fraud on part rejected", []step{upd(why(2*hr, "d1", 10_000, ReasonFraud), "rejected")}},
+		{"duplicate on what a refund left", []step{upd(refund(2*hr, "r1", 10_000), "ok"),
+			upd(why(3*hr, "d0", 10_000, ReasonDuplicate), "rejected"), upd(why(3*hr, "d1", 40_000, ReasonDuplicate), "rejected"),
+			upd(why(3*hr, "d2", 30_000, ReasonDuplicate), "ok")}},
+		{"fraud on what another dispute left", []step{upd(why(2*hr, "d1", 15_000, ReasonNotReceived), "ok"),
+			upd(why(3*hr, "d2", 40_000, ReasonFraud), "rejected"), upd(why(3*hr, "d3", 25_000, ReasonFraud), "ok")}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var s testsuite.WorkflowTestSuite
+			env := s.NewTestWorkflowEnvironment()
+			env.RegisterActivity(&Activities{Ledger: NewMemLedger(), Config: card1()})
+			steps := append([]step{upd(capture(hr, 40_000), "ok")}, tt.steps...)
+			got := sendSteps(env, steps)
+
+			env.ExecuteWorkflow(AuthorizeWorkflow, auth("card-1", 40_000))
+
+			checkSteps(t, steps, got)
+		})
 	}
 }

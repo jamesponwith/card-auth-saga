@@ -173,6 +173,7 @@ Each safeguard was removed on purpose to confirm a test notices:
 | Restarted statements carry on the numbering | drill: billing restarts at statement 0, whose ledger keys are spent |
 | A card that never had statements gets none | drill: the never-billed card starts billing |
 | Each close keeps its statement once, with close and due dates; history lists oldest first with paid read live | `TestStatementHistoryKept`, `TestLedgerStatements` (memory and MySQL): history not kept, a wrong due date, a retry overwriting, paid not read, newest first |
+| A dispute names a known reason; fraud and duplicate claims cover all that refunds and disputes left | `TestDisputeReasons`: no reason, an unknown one, or a partial fraud or duplicate claim accepted |
 | Autopay pays before the late fee, net of what's been paid, minimum or full | `TestStatementAutopay`: the fee charged, autopay skipped, paid twice, or full paid as min |
 | A cardholder's payment can't take autopay's ID | `TestStatementAutopay`: autopay posts nothing and the fee lands |
 | Every auth tags itself with its card | *auth tags CardID*; audit drill: an orphan reported for a card whose auth is running |
