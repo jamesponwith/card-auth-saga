@@ -1,8 +1,8 @@
 # card-auth-saga
 
 A card issuer's backend on Temporal, in Go: authorizations decided within a network's deadline,
-captures, refunds and disputes; the network's clearing files; monthly statements with interest and autopay; rewards and redemption; card
-replacement; subscriptions the cardholder can see and block; fraud velocity checks; and a
+captures, refunds and disputes with reason codes; the network's clearing files; monthly statements with interest,
+autopay and history; rewards and redemption; card replacement and authorized users; subscriptions the cardholder can see and block; fraud velocity checks; and a
 double-entry MySQL ledger audited nightly. Built inside the
 [agentic flywheel](https://github.com/jamesponwith/agentic-flywheel):
 Intent → Build → Validate → Release → Operate → Learn.
@@ -168,6 +168,17 @@ temporal workflow execute-update-with-start --update-name authorize \
 Auths already placed on the old number still capture, refund and dispute as usual. The account keeps
 the ID it was created with, here `card-1`: `statement:card-1`, the ledger's `card:card-1:*` accounts,
 and the `CardID` every auth is tagged with. Admin commands accept any of a card's numbers.
+
+An authorized user gets a number of their own on the account (SPEC.md, M27; ADR 0013). They share the
+limit, balance, statement and points; there's no per-user limit. Each card's replacements form their
+own chain, so a user's subscriptions follow the user's card:
+
+```sh
+go run . add-user card-1b alex-1   # alex-1 authorizes on card-1's account
+go run . replace alex-1 alex-2     # the user's lost card; card-1b is untouched
+go run . remove-user alex-2        # alex-2 declines (Reason Removed); its subscriptions end
+go run . numbers card-1            # every number on the account: primary or user, live, replaced or removed
+```
 
 A subscription charges a card every 30 days without the cardholder there (SPEC.md, M19). Each
 charge is an ordinary auth and capture, so limits, velocity, rewards and refunds all apply:
@@ -341,8 +352,9 @@ increments with a split capture, three disputes on one charge (won, unanswered, 
 `/healthz`, metrics, shutdown), a MySQL outage named by `/healthz`, the audit (findings, command, schedule, health), two statement cycles across ContinueAsNew, a statement that pays itself,
 timeout reversals that land before, during and after the hold (and a decision in time), points redeemed for a statement credit,
 a clearing file of mismatched presentments, resent, and a presentment that lands after a closed card's last statement.
-On MySQL, four more: a card created twice with `set-limit` getting a single statement cycle, card replacement,
-a subscription's life (replaced, frozen, closed), and subscription controls (listing, blocking a merchant).
+On MySQL, five more: a card created twice with `set-limit` getting a single statement cycle, card replacement,
+authorized users (each card replaced on its own chain, a user removed), a subscription's life (replaced, frozen,
+closed), and subscription controls (listing, blocking a merchant).
 Each asserts exact balances, then replays the recorded history.
 `CAS_UPDATE_GOLDEN=1` re-records `testdata/history-*.json`, which `go test -short` replays on every
 commit to catch nondeterministic workflow changes.

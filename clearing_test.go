@@ -29,7 +29,12 @@ func TestForcedPresentment(t *testing.T) {
 			AuthResult{Status: StatusCaptured, Captured: 40_000, Points: 400}},
 		{"replaced number posts to its account", "card-1", 40_000,
 			func(c *StaticConfig) {
-				c.Numbers, c.Replaced = map[string]string{"card-9": "card-1"}, map[string]bool{"card-1": true}
+				c.Numbers, c.Next = map[string]string{"card-9": "card-1"}, map[string]string{"card-1": "card-9"}
+			},
+			AuthResult{Status: StatusCaptured, Captured: 40_000, Points: 400}},
+		{"removed user's number posts to its account", "u1", 40_000,
+			func(c *StaticConfig) {
+				c.Numbers, c.Removed = map[string]string{"u1": "card-1"}, map[string]bool{"u1": true}
 			},
 			AuthResult{Status: StatusCaptured, Captured: 40_000, Points: 400}},
 		{"unknown card is returned", "card-x", 40_000, func(*StaticConfig) {}, AuthResult{Status: StatusDeclined, Reason: DeclineUnknownCard}},

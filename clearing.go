@@ -137,7 +137,8 @@ func (a *Activities) PlanClearing(ctx context.Context, r Presentment) (Cleared, 
 	case err != nil:
 		return plan, err
 	}
-	account, _, err := a.Config.CardAccount(ctx, r.CardID)
+	number, err := a.Config.CardAccount(ctx, r.CardID)
+	account := number.Account
 	switch {
 	case err != nil:
 		return plan, err
@@ -199,10 +200,11 @@ func (a *Activities) ApplyClearing(ctx context.Context, r Presentment, plan Clea
 // number, and restarting at 1 would collide with them. Statements that never
 // started (the in-memory demo) or were terminated stay as they are.
 // ponytail: a post landing in the last workflow task of the statement's final
-// close sees it running and restarts nothing; an audit check for a closed card
-// holding money with no running statement would catch that.
+// close sees it running and restarts nothing; the audit's unbilled check names
+// the card (SPEC M15).
 func (a *Activities) resumeBilling(ctx context.Context, number string) error {
-	account, _, err := a.Config.CardAccount(ctx, number)
+	resolved, err := a.Config.CardAccount(ctx, number)
+	account := resolved.Account
 	if err != nil {
 		return err
 	}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -289,25 +290,30 @@ func (l *MySQLLedger) tx(ctx context.Context, f func(*sql.Tx) error) error {
 	return tx.Commit()
 }
 
-func (l *MySQLLedger) CardAccount(ctx context.Context, number string) (string, bool, error) {
-	var account string
-	var replaced bool
-	err := l.db.QueryRowContext(ctx, `SELECT account, replaced_at IS NOT NULL FROM card_numbers WHERE number = ?`, number).Scan(&account, &replaced)
+func (l *MySQLLedger) CardAccount(ctx context.Context, number string) (CardNumber, error) {
+	var n CardNumber
+	err := l.db.QueryRowContext(ctx, `SELECT account, replaced_at IS NOT NULL, removed_at IS NOT NULL FROM card_numbers WHERE number = ?`,
+		number).Scan(&n.Account, &n.Replaced, &n.Removed)
 	if errors.Is(err, sql.ErrNoRows) {
-		return number, false, nil
+		return CardNumber{Account: number}, nil
 	}
-	return account, replaced, err
+	return n, err
 }
 
+// CurrentNumber follows the number's chain of replacements to its end. A
+// number with no successor, or no row, is current.
 func (l *MySQLLedger) CurrentNumber(ctx context.Context, number string) (string, error) {
-	var current string
-	err := l.db.QueryRowContext(ctx, `SELECT cur.number FROM card_numbers given
-		JOIN card_numbers cur ON cur.account = given.account AND cur.replaced_at IS NULL
-		WHERE given.number = ?`, number).Scan(&current)
-	if errors.Is(err, sql.ErrNoRows) {
-		return number, nil
+	for {
+		var next sql.NullString
+		err := l.db.QueryRowContext(ctx, `SELECT replaced_by FROM card_numbers WHERE number = ?`, number).Scan(&next)
+		if errors.Is(err, sql.ErrNoRows) || err == nil && !next.Valid {
+			return number, nil
+		}
+		if err != nil {
+			return "", err
+		}
+		number = next.String // a chain ends: each number is inserted live, and replaced once
 	}
-	return current, err
 }
 
 func (l *MySQLLedger) MerchantBlocked(ctx context.Context, account, merchant string) (bool, error) {
@@ -355,34 +361,103 @@ func (l *MySQLLedger) BlockedMerchants(ctx context.Context, account string) ([]s
 // a number already in use anywhere is refused by card_numbers' primary key.
 func (l *MySQLLedger) ReplaceCard(ctx context.Context, number, replacement string) error {
 	return l.tx(ctx, func(tx *sql.Tx) error {
-		var account string
-		var replaced bool
-		err := tx.QueryRowContext(ctx, `SELECT account, replaced_at IS NOT NULL FROM card_numbers WHERE number = ? FOR UPDATE`, number).Scan(&account, &replaced)
-		switch {
-		case errors.Is(err, sql.ErrNoRows):
-			return fmt.Errorf("no card %q", number)
-		case err != nil:
-			return err
-		case replaced:
-			return fmt.Errorf("card %q was already replaced", number)
-		}
-		var status string
-		if err := tx.QueryRowContext(ctx, `SELECT status FROM cards WHERE id = ? FOR UPDATE`, account).Scan(&status); err != nil {
+		account, user, err := liveNumber(ctx, tx, number)
+		if err != nil {
 			return err
 		}
-		if status == CardClosed {
-			return fmt.Errorf("card %q is closed", account)
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE card_numbers SET replaced_at = NOW(6) WHERE number = ?`, number); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE card_numbers SET replaced_at = NOW(6), replaced_by = ? WHERE number = ?`, replacement, number); err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO card_numbers (number, account) VALUES (?, ?)`, replacement, account)
-		var me *mysql.MySQLError
-		if errors.As(err, &me) && me.Number == mysqlDupKey {
-			return fmt.Errorf("number %q is in use", replacement)
-		}
-		return err
+		return addNumber(ctx, tx, replacement, account, user)
 	})
+}
+
+// AddUser gives an authorized user a number of their own on the account that
+// number belongs to (SPEC M27).
+func (l *MySQLLedger) AddUser(ctx context.Context, number, user string) error {
+	return l.tx(ctx, func(tx *sql.Tx) error {
+		account, _, err := liveNumber(ctx, tx, number)
+		if err != nil {
+			return err
+		}
+		return addNumber(ctx, tx, user, account, true)
+	})
+}
+
+// RemoveUser takes an authorized user's live number off its account: it
+// declines Removed from now on.
+func (l *MySQLLedger) RemoveUser(ctx context.Context, number string) error {
+	res, err := l.db.ExecContext(ctx, `UPDATE card_numbers SET removed_at = NOW(6)
+		WHERE number = ? AND authorized_user AND replaced_at IS NULL AND removed_at IS NULL`, number)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return cmp.Or(err, fmt.Errorf("%q isn't a live authorized user's number (close the card to stop the primary)", number))
+	}
+	return nil
+}
+
+// liveNumber locks a number that can take a replacement or a new user: known,
+// not replaced or removed, on an account that isn't closed. It returns the
+// account, and whether the number is an authorized user's.
+func liveNumber(ctx context.Context, tx *sql.Tx, number string) (account string, user bool, err error) {
+	var replaced, removed bool
+	err = tx.QueryRowContext(ctx, `SELECT account, authorized_user, replaced_at IS NOT NULL, removed_at IS NOT NULL
+		FROM card_numbers WHERE number = ? FOR UPDATE`, number).Scan(&account, &user, &replaced, &removed)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return "", false, fmt.Errorf("no card %q", number)
+	case err != nil:
+		return "", false, err
+	case replaced:
+		return "", false, fmt.Errorf("card %q was already replaced", number)
+	case removed:
+		return "", false, fmt.Errorf("card %q was removed from its account", number)
+	}
+	var status string
+	if err := tx.QueryRowContext(ctx, `SELECT status FROM cards WHERE id = ? FOR UPDATE`, account).Scan(&status); err != nil {
+		return "", false, err
+	}
+	if status == CardClosed {
+		return "", false, fmt.Errorf("card %q is closed", account)
+	}
+	return account, user, nil
+}
+
+// addNumber puts a new number on the account; a number belongs to one account, ever.
+func addNumber(ctx context.Context, tx *sql.Tx, number, account string, user bool) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO card_numbers (number, account, authorized_user) VALUES (?, ?, ?)`, number, account, user)
+	var me *mysql.MySQLError
+	if errors.As(err, &me) && me.Number == mysqlDupKey {
+		return fmt.Errorf("number %q is in use", number)
+	}
+	return err
+}
+
+// CardNumberRow is one of an account's numbers, as `numbers` lists them.
+type CardNumberRow struct {
+	Number, ReplacedBy string // ReplacedBy is empty for a number never replaced
+	User, Removed      bool
+}
+
+// Numbers is every number on the account: the account's own first, then by number.
+func (l *MySQLLedger) Numbers(ctx context.Context, account string) ([]CardNumberRow, error) {
+	rows, err := l.db.QueryContext(ctx, `SELECT number, COALESCE(replaced_by, ''), authorized_user, removed_at IS NOT NULL
+		FROM card_numbers WHERE account = ? ORDER BY number = account DESC, number`, account)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }() // Err below reports what matters
+	var out []CardNumberRow
+	for rows.Next() {
+		var r CardNumberRow
+		if err := rows.Scan(&r.Number, &r.ReplacedBy, &r.User, &r.Removed); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }
 
 func (l *MySQLLedger) CardStatus(ctx context.Context, card string) (string, bool, error) {

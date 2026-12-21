@@ -45,6 +45,8 @@ func TestSubscriptionCycle(t *testing.T) {
 			[]time.Duration{0}, Subscription{Cycle: 1, Status: SubEnded, Failures: 1, LastReason: DeclineClosed}, false, 0},
 		{"a blocked merchant ends it", 0, Subscription{}, []Decision{decline(DeclineMerchantBlocked)}, 0,
 			[]time.Duration{0}, Subscription{Cycle: 1, Status: SubEnded, Failures: 1, LastReason: DeclineMerchantBlocked}, false, 0},
+		{"a removed user's card ends it", 0, Subscription{}, []Decision{decline(DeclineRemoved)}, 0,
+			[]time.Duration{0}, Subscription{Cycle: 1, Status: SubEnded, Failures: 1, LastReason: DeclineRemoved}, false, 0},
 		{"an unknown card ends it", 0, Subscription{}, []Decision{decline(DeclineUnknownCard)}, 0,
 			[]time.Duration{0}, Subscription{Cycle: 1, Status: SubEnded, Failures: 1, LastReason: DeclineUnknownCard}, false, 0},
 		{"cancelled between charges", 0, Subscription{}, []Decision{approve()}, 5 * day,
@@ -114,8 +116,11 @@ func TestSubscriptionCycle(t *testing.T) {
 
 // The account updater: a charge goes to the card's current number.
 func TestCurrentNumber(t *testing.T) {
-	cfg := StaticConfig{Numbers: map[string]string{"card-2": "card-1", "card-3": "card-1"}, Replaced: map[string]bool{"card-1": true, "card-2": true}}
-	for number, want := range map[string]string{"card-1": "card-3", "card-2": "card-3", "card-3": "card-3", "card-9": "card-9"} {
+	// card-1 → card-2 → card-3 is the primary's chain; user u1 was replaced by u2,
+	// and u3 is a user never replaced: each follows its own chain (SPEC M27).
+	cfg := StaticConfig{Numbers: map[string]string{"card-2": "card-1", "card-3": "card-1", "u1": "card-1", "u2": "card-1", "u3": "card-1"},
+		Next: map[string]string{"card-1": "card-2", "card-2": "card-3", "u1": "u2"}}
+	for number, want := range map[string]string{"card-1": "card-3", "card-2": "card-3", "card-3": "card-3", "card-9": "card-9", "u1": "u2", "u2": "u2", "u3": "u3"} {
 		if got, err := cfg.CurrentNumber(context.Background(), number); err != nil || got != want {
 			t.Errorf("CurrentNumber(%s) = %q, %v; want %q", number, got, err, want)
 		}

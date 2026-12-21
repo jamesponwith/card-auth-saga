@@ -97,6 +97,14 @@ var migrations = [][]string{
 			PRIMARY KEY (card, n)
 		)`,
 	},
+	{ // 11: authorized users, and each replacement's successor (ADR 0013)
+		`ALTER TABLE card_numbers ADD COLUMN replaced_by VARCHAR(191) NULL`,
+		`ALTER TABLE card_numbers ADD COLUMN authorized_user BOOLEAN NOT NULL DEFAULT FALSE`,
+		`ALTER TABLE card_numbers ADD COLUMN removed_at DATETIME(6) NULL`,
+		// Until now an account had one live number, so it succeeds every replaced one.
+		`UPDATE card_numbers old JOIN card_numbers cur ON cur.account = old.account AND cur.replaced_at IS NULL
+			SET old.replaced_by = cur.number WHERE old.replaced_at IS NOT NULL AND old.replaced_by IS NULL`,
+	},
 }
 
 // mysqlDupColumn is ADD COLUMN on a column that exists: MySQL has no

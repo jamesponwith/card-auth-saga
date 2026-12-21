@@ -106,7 +106,7 @@ func SubscriptionWorkflow(ctx workflow.Context, terms SubscriptionTerms, sub Sub
 		}
 		sub.Failures, sub.LastReason = sub.Failures+1, dec.Reason
 		switch {
-		case slices.Contains([]string{DeclineClosed, DeclineUnknownCard, DeclineMerchantBlocked}, dec.Reason):
+		case slices.Contains([]string{DeclineClosed, DeclineUnknownCard, DeclineMerchantBlocked, DeclineRemoved}, dec.Reason):
 			sub.Status = SubEnded
 			return sub, nil
 		case attempt == len(terms.Retries):

@@ -54,6 +54,7 @@ const (
 	DeclineFrozen      = "Frozen"
 	DeclineClosed      = "Closed"
 	DeclineReplaced    = "Replaced" // a number its card has been given a replacement for (M18)
+	DeclineRemoved     = "Removed"  // an authorized user's number taken off the account (M27); a subscription on it ends
 	DeclineTimeout     = "Timeout"  // the network's: no decision in time, so it reversed (M20)
 	DeclineReversed    = "Reversed" // a timeout reversal beat the decision; no hold stands
 	// The cardholder blocked the merchant (M22); a subscription it charges ends.
@@ -174,8 +175,13 @@ func AuthorizeWorkflow(ctx workflow.Context, req AuthRequest) (AuthResult, error
 			return AuthResult{}, err
 		}
 	}
-	if number.Replaced && !req.Forced { // no attempt recorded: a thief on the old number can't trip the new one's velocity
+	// No attempt recorded: a thief on the old number can't trip the account's
+	// velocity. Recorded results from before M27 have no Removed.
+	if (number.Replaced || number.Removed) && !req.Forced {
 		s.phase, s.reason = StatusDeclined, DeclineReplaced
+		if number.Removed {
+			s.reason = DeclineRemoved
+		}
 		return AuthResult{Status: StatusDeclined, Reason: s.reason}, nil
 	}
 	// A timeout reversal that beat the hold: place none (M20). Only a reverse
@@ -547,12 +553,12 @@ func stepKey(ctx context.Context, step string) string {
 type CardNumber struct {
 	Account  string
 	Replaced bool // the card has a newer number; this one declines
+	Removed  bool // an authorized user's number, taken off the account (M27); declines
 }
 
 // ResolveCard maps the number an auth presents to its card's account.
 func (a *Activities) ResolveCard(ctx context.Context, number string) (CardNumber, error) {
-	account, replaced, err := a.Config.CardAccount(ctx, number)
-	return CardNumber{account, replaced}, err
+	return a.Config.CardAccount(ctx, number)
 }
 
 // PlaceHold moves the amount from open-to-buy into holds if holds + posted stay
