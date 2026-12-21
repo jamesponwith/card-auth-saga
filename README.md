@@ -1,7 +1,7 @@
 # card-auth-saga
 
 A card issuer's backend on Temporal, in Go: authorizations decided within a network's deadline,
-captures, refunds and disputes; the network's clearing files; monthly statements with interest; rewards and redemption; card
+captures, refunds and disputes; the network's clearing files; monthly statements with interest and autopay; rewards and redemption; card
 replacement; subscriptions the cardholder can see and block; fraud velocity checks; and a
 double-entry MySQL ledger audited nightly. Built inside the
 [agentic flywheel](https://github.com/jamesponwith/agentic-flywheel):
@@ -131,6 +131,7 @@ for 30 days, 25 days and 1 day:
 ```sh
 go run . set-limit card-1 100000   # creates the card and starts statement:card-1
 go run . set-apr card-1 1999       # 19.99% APR from the next statement (default 24.99%)
+go run . set-autopay card-1 full   # pay each statement in full on its due date (min: the minimum; off)
 go run . freeze card-1             # new auths decline (Reason Frozen); holds already placed still settle
 go run . unfreeze card-1
 go run . close card-1              # final: declines (Closed); statements end once nothing is owed or held
@@ -141,6 +142,10 @@ temporal workflow update execute --workflow-id statement:card-1 --name redeem --
 
 `redeem` turns points into a statement credit at 1 point per cent (SPEC.md, M21). It's a credit, not
 a payment, so it doesn't count toward the minimum due.
+
+Autopay pays on the due date, before the late fee check, whatever the statement still owes toward
+its setting (SPEC.md, M24). It's an ordinary payment with ID `autopay:s<N>`, so it posts once and a
+full autopay waives the next interest.
 
 Each cycle samples the card's balance at the end of every day. It charges a $25 late fee if the
 minimum isn't paid by the due date, and at close charges interest on the average daily balance
@@ -326,11 +331,11 @@ It deploys a throwaway `-drill-load-` copy of the stack, runs the same test agai
 go test -run TestDrills -v .   # downloads + starts a Temporal dev server; add CAS_MYSQL_DSN for MySQL
 ```
 
-Twenty-one drills against a real server: worker killed mid-hold, duplicate capture/refund signals,
+Twenty-two drills against a real server: worker killed mid-hold, duplicate capture/refund signals,
 activities that commit then time out, Update-with-Start approved (sent twice) and declined,
 updates that land mid-step (a refund during settlement, the window closing mid-refund),
 increments with a split capture, three disputes on one charge (won, unanswered, lost), the worker process end to end (ops port,
-`/healthz`, metrics, shutdown), a MySQL outage named by `/healthz`, the audit (findings, command, schedule, health), two statement cycles across ContinueAsNew,
+`/healthz`, metrics, shutdown), a MySQL outage named by `/healthz`, the audit (findings, command, schedule, health), two statement cycles across ContinueAsNew, a statement that pays itself,
 timeout reversals that land before, during and after the hold (and a decision in time), points redeemed for a statement credit,
 a clearing file of mismatched presentments, resent, and a presentment that lands after a closed card's last statement.
 On MySQL, four more: a card created twice with `set-limit` getting a single statement cycle, card replacement,

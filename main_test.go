@@ -15,6 +15,10 @@ func TestAdminArgs(t *testing.T) {
 		{[]string{"set-limit", "card-1", "100000"}, ""},
 		{[]string{"set-rate", "shell", "3"}, ""},
 		{[]string{"set-apr", "card-1", "1999"}, ""},
+		{[]string{"set-autopay", "card-1", "full"}, ""},
+		{[]string{"set-autopay", "card-1", "sometimes"}, ""}, // parsed; the CHECK constraint rejects it
+		{[]string{"set-autopay", "card-1"}, "usage"},
+		{[]string{"set-autopay", "card:1", "min"}, "can't contain"},
 		{[]string{"set-limit", "card-1", "-5"}, ""}, // parsed; the CHECK constraint rejects it
 		{[]string{"set-limit", "card-1"}, "usage"},
 		{[]string{"set-limit", "", "100"}, "usage"},
@@ -73,7 +77,8 @@ func TestAdminCommands(t *testing.T) {
 			t.Fatalf("run %q: %v", args, err)
 		}
 	}
-	for _, args := range [][]string{{"set-limit", "card-1", "-1"}, {"set-apr", "card-1", "-1"}, {"set-apr", "no-such-card", "1999"}} {
+	for _, args := range [][]string{{"set-limit", "card-1", "-1"}, {"set-apr", "card-1", "-1"}, {"set-apr", "no-such-card", "1999"},
+		{"set-autopay", "card-1", "sometimes"}, {"set-autopay", "no-such-card", "min"}} {
 		if err := run(ctx, args, env); err == nil {
 			t.Errorf("run %q succeeded, want an error", args)
 		}
@@ -88,7 +93,7 @@ func TestAdminCommands(t *testing.T) {
 	}
 
 	// After a replacement, the new number and the old one both name the account.
-	for _, args := range [][]string{{"replace", "card-1", "card-2"}, {"set-apr", "card-2", "1777"}, {"freeze", "card-1"}, {"unfreeze", "card-2"}} {
+	for _, args := range [][]string{{"replace", "card-1", "card-2"}, {"set-apr", "card-2", "1777"}, {"set-autopay", "card-2", "min"}, {"freeze", "card-1"}, {"unfreeze", "card-2"}} {
 		if err := run(ctx, args, env); err != nil {
 			t.Fatalf("run %q: %v", args, err)
 		}
@@ -105,6 +110,9 @@ func TestAdminCommands(t *testing.T) {
 	}
 	if bps, ok, err := l.APR(ctx, "card-1"); err != nil || !ok || bps != 1_777 {
 		t.Errorf("APR = %d, %v, %v; want 1777, set through card-1's new number", bps, ok, err)
+	}
+	if mode, err := l.Autopay(ctx, "card-1"); err != nil || mode != AutopayMin {
+		t.Errorf("Autopay = %q, %v; want min, set through card-1's new number", mode, err)
 	}
 	if rate, ok, err := l.RewardRate(ctx, "shell"); err != nil || !ok || rate != 4 {
 		t.Errorf("RewardRate = %d, %v, %v; want 4", rate, ok, err)

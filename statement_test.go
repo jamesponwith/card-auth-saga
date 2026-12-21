@@ -383,3 +383,72 @@ func TestRedemptionResentNextCycle(t *testing.T) {
 		}
 	}
 }
+
+// Autopay pays on the due day, before the late fee, whatever the statement
+// still owes toward the card's setting (SPEC M24).
+func TestStatementAutopay(t *testing.T) {
+	stmt := Statement{N: 1, Balance: 50_000, MinDue: 2_500}
+	half := 12 * time.Hour
+	tests := []struct {
+		name  string
+		mode  string
+		last  Statement
+		steps []step
+		want  Statement
+	}{
+		// fee on day 25: 24 days at 50,000 + 6 at 52,500 = 1,515,000 → 1,037.25
+		{"off: nothing paid, the fee lands", AutopayOff, stmt, nil, Statement{N: 2, Balance: 53_537, MinDue: 2_500, Fees: 2_500, Interest: 1_037}},
+		// 24 days at 50,000 + 6 at 47,500 = 1,485,000 → 1,016.71
+		{"min: the minimum, no fee", AutopayMin, stmt, nil, Statement{N: 2, Balance: 48_516, MinDue: 2_500, Interest: 1_016}},
+		{"full: the balance, no interest", AutopayFull, stmt, nil, Statement{N: 2}},
+		{"full after a payment: the rest", AutopayFull, stmt, []step{upd(pay(9*day+half, "p1", 10_000), "ok")}, Statement{N: 2}},
+		// 9 days at 50,000 + 21 at 45,000 = 1,395,000 → 955.08
+		{"min already paid: nothing more", AutopayMin, stmt, []step{upd(pay(9*day+half, "p1", 5_000), "ok")}, Statement{N: 2, Balance: 45_955, MinDue: 2_500, Interest: 955}},
+		{"a credit: nothing due", AutopayFull, Statement{N: 1, Balance: -1_000}, nil, Statement{N: 2, Balance: 50_000, MinDue: 2_500}},
+		{"its payment ID is autopay's", AutopayFull, stmt, []step{upd(pay(9*day+half, "autopay:s1", 100), "rejected")}, Statement{N: 2}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var s testsuite.WorkflowTestSuite
+			env := s.NewTestWorkflowEnvironment()
+			l := seeded(t, 50_000)
+			env.RegisterActivity(&Activities{Ledger: l, Config: StaticConfig{Autopays: map[string]string{"card-1": tt.mode}}})
+			got := sendSteps(env, tt.steps)
+
+			env.ExecuteWorkflow(StatementWorkflow, StatementTerms{CardID: "card-1"}, tt.last)
+
+			checkSteps(t, tt.steps, got)
+			if _, next := continuedAs(t, env); next != tt.want {
+				t.Errorf("next statement = %+v, want %+v", next, tt.want)
+			}
+			if got := balance(t, l, postedAccount("card-1")); got != tt.want.Balance {
+				t.Errorf("posted = %d, want the statement balance %d", got, tt.want.Balance)
+			}
+			if got := l.Total(); got != 0 {
+				t.Errorf("ledger Total = %d, want 0", got)
+			}
+		})
+	}
+}
+
+// A retried autopay posts once: the second call finds the statement paid.
+func TestAutopayRetryPostsOnce(t *testing.T) {
+	l := seeded(t, 50_000)
+	a := &Activities{Ledger: l, Config: StaticConfig{Autopays: map[string]string{"card-1": AutopayFull}}}
+	var env testsuite.WorkflowTestSuite
+	act := env.NewTestActivityEnvironment()
+	act.RegisterActivity(a)
+	for range 2 {
+		v, err := act.ExecuteActivity(a.Autopay, "card-1", Statement{N: 1, Balance: 50_000, MinDue: 2_500})
+		var paid int64
+		if err == nil {
+			err = v.Get(&paid)
+		}
+		if err != nil || paid != 50_000 {
+			t.Fatalf("autopay = %d, %v; want 50000 paid", paid, err)
+		}
+	}
+	if got := balance(t, l, postedAccount("card-1")); got != 0 {
+		t.Errorf("posted = %d after a retried autopay, want 0", got)
+	}
+}

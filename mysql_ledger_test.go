@@ -331,6 +331,28 @@ func TestMySQLConfig(t *testing.T) {
 	if err := l.SetAPR(ctx, "no-such-card", 1_000); err == nil {
 		t.Error("SetAPR on a missing card succeeded")
 	}
+
+	// Autopay starts off; it takes off, min or full, set twice is still fine.
+	for _, st := range []struct {
+		set     string // "": don't set
+		want    string
+		wantErr bool
+	}{{"", AutopayOff, false}, {AutopayFull, AutopayFull, false}, {AutopayFull, AutopayFull, false}, {AutopayMin, AutopayMin, false}, {"weekly", AutopayMin, true}} {
+		if st.set != "" {
+			if err := l.SetAutopay(ctx, "card-1", st.set); (err != nil) != st.wantErr {
+				t.Fatalf("SetAutopay(%q): err = %v, wantErr %v", st.set, err, st.wantErr)
+			}
+		}
+		if mode, err := l.Autopay(ctx, "card-1"); err != nil || mode != st.want {
+			t.Errorf("after SetAutopay(%q): Autopay = %q, %v; want %q", st.set, mode, err, st.want)
+		}
+	}
+	if mode, err := l.Autopay(ctx, "no-such-card"); err != nil || mode != AutopayOff {
+		t.Errorf("unknown card's Autopay = %q, %v; want off", mode, err)
+	}
+	if err := l.SetAutopay(ctx, "no-such-card", AutopayMin); err == nil {
+		t.Error("SetAutopay on a missing card succeeded")
+	}
 }
 
 // Status moves active ⇄ frozen and either way to closed; closed is final, and

@@ -26,7 +26,17 @@ type Config interface {
 	CurrentNumber(ctx context.Context, number string) (string, error)
 	// MerchantBlocked reports whether the card's account has blocked the merchant (SPEC M22).
 	MerchantBlocked(ctx context.Context, account, merchant string) (bool, error)
+	// Autopay is what the card's statements pay on their due date: AutopayOff,
+	// AutopayMin or AutopayFull (SPEC M24).
+	Autopay(ctx context.Context, card string) (string, error)
 }
+
+// Autopay settings (SPEC M24).
+const (
+	AutopayOff  = "off"
+	AutopayMin  = "min"  // the minimum due
+	AutopayFull = "full" // the statement balance
+)
 
 // Card statuses (SPEC M16). Closed is final.
 const (
@@ -44,6 +54,11 @@ type StaticConfig struct {
 	Numbers  map[string]string  // replacement number → account; missing is its own account
 	Replaced map[string]bool    // numbers that have been replaced
 	Blocked  map[[2]string]bool // {account, merchant} pairs the cardholder blocked
+	Autopays map[string]string  // card → autopay setting; missing is off
+}
+
+func (c StaticConfig) Autopay(_ context.Context, card string) (string, error) {
+	return cmp.Or(c.Autopays[card], AutopayOff), nil
 }
 
 func (c StaticConfig) MerchantBlocked(_ context.Context, account, merchant string) (bool, error) {

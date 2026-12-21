@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net"
 	"os"
 	osexec "os/exec" // "exec" is a MySQL test helper in this package
@@ -231,7 +232,7 @@ case "$1 $2" in
     case "$cmd" in
       *"COALESCE(SUM(balance)"*) echo "${LEDGER_SUM:-0}" ;;
       *"HAVING s <> 0"*) echo 0 ;;
-      *"MAX(version)"*) [[ -e "$STUB/upgraded" && "$*" == *-drill-* ]] && echo 8 || echo 6 ;; # migrated by the rehearsal
+      *"MAX(version)"*) [[ -e "$STUB/upgraded" && "$*" == *-drill-* ]] && echo "$MIGRATIONS" || echo 6 ;; # migrated by the rehearsal
       *"NOT IN (SELECT number"*) echo 0 ;;
       *"workflow list"*"ExecutionStatus='Running'"*) echo '[{"execution":{"workflowId":"statement:smoke-1"}},{"execution":{"workflowId":"auth-9"}}]' ;;
       *"workflow stack"*) [[ "$cmd" == *"'${BAD_REPLAY:-none}'"* ]] && exit 1; echo "coroutine root" ;;
@@ -255,7 +256,8 @@ echo "{\"status\":\"ok\",\"version\":\"$UPGRADE\"}"
 		_ = os.Remove(filepath.Join(stub, "upgraded"))
 		cmd := osexec.Command("bash", "deploy/fly/restore-drill.sh")
 		cmd.Env = append([]string{"PATH=" + bin + ":" + os.Getenv("PATH"), "STUB=" + stub,
-			"FLY_API_TOKEN=x", "CAS_MYSQL_PASSWORD=pw", "SNAPSHOT_WAIT=2", "CHECK_TRIES=1", "CHECK_WAIT=0"}, env...)
+			"FLY_API_TOKEN=x", "CAS_MYSQL_PASSWORD=pw", "SNAPSHOT_WAIT=2", "CHECK_TRIES=1", "CHECK_WAIT=0",
+			fmt.Sprint("MIGRATIONS=", len(migrations))}, env...)
 		o, err := cmd.CombinedOutput()
 		c, _ := os.ReadFile(filepath.Join(stub, "calls"))
 		return string(c), string(o), err

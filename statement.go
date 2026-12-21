@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"go.temporal.io/sdk/temporal"
@@ -106,6 +107,8 @@ func StatementWorkflow(ctx workflow.Context, terms StatementTerms, last Statemen
 				return errors.New("statement closing; retry shortly")
 			case p.ID == "" || seen[p.ID]:
 				return fmt.Errorf("payment ID %q empty or already used", p.ID)
+			case strings.HasPrefix(p.ID, autopayPrefix):
+				return fmt.Errorf("payment ID %q: %s is autopay's", p.ID, autopayPrefix)
 			case p.Amount <= 0:
 				return fmt.Errorf("payment %d not positive", p.Amount)
 			}
@@ -193,6 +196,15 @@ func closeDaily(ctx workflow.Context, a *Activities, terms StatementTerms, last 
 	for d := 1; d <= days; d++ {
 		if err := workflow.Sleep(ctx, day); err != nil {
 			return err
+		}
+		// Autopay first, so a statement it pays takes no fee. Runs from before
+		// autopay replay without it.
+		if d == dueDay && workflow.GetVersion(ctx, "autopay", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+			var paid int64
+			if err := workflow.ExecuteActivity(ctx, a.Autopay, terms.CardID, *last).Get(ctx, &paid); err != nil {
+				return err
+			}
+			last.Paid = max(last.Paid, paid)
 		}
 		if d == dueDay && last.Paid < last.MinDue {
 			next.Fees = LateFee
@@ -287,7 +299,7 @@ func (a *Activities) PostToCard(ctx context.Context, card, step string, amount i
 // paid account, so a resend in any later cycle posts nothing and leaves that
 // cycle's paid total alone.
 func (a *Activities) Pay(ctx context.Context, card string, n int, p Payment) (int64, error) {
-	paid := fmt.Sprintf("card:%s:paid:s%d", card, n)
+	paid := paidAccount(card, n)
 	if err := a.Ledger.Post(ctx, stepKey(ctx, "pay:"+p.ID),
 		Entry{postedAccount(card), -p.Amount},
 		Entry{openToBuyAccount(card), p.Amount},
@@ -298,6 +310,33 @@ func (a *Activities) Pay(ctx context.Context, card string, n int, p Payment) (in
 	}
 	return a.Ledger.Balance(ctx, paid)
 }
+
+// autopayPrefix starts autopay's payment IDs; the pay update refuses it.
+const autopayPrefix = "autopay:"
+
+// Autopay pays statement s what the card's autopay setting asks, less what s
+// has been paid, and returns what s has been paid. Pay is keyed by the
+// statement number, so a retry posts nothing more.
+// ponytail: reads the paid total, then pays; a pay update posting in between
+// is paid twice over and leaves a credit. Serialize them if that matters.
+func (a *Activities) Autopay(ctx context.Context, card string, s Statement) (int64, error) {
+	mode, err := a.Config.Autopay(ctx, card)
+	if err != nil {
+		return 0, err
+	}
+	paid, err := a.Ledger.Balance(ctx, paidAccount(card, s.N))
+	if err != nil {
+		return 0, err
+	}
+	target := map[string]int64{AutopayMin: s.MinDue, AutopayFull: s.Balance}[mode]
+	if target <= paid {
+		return paid, nil
+	}
+	return a.Pay(ctx, card, s.N, Payment{ID: fmt.Sprintf("%ss%d", autopayPrefix, s.N), Amount: target - paid})
+}
+
+// paidAccount is the memo of what statement n has been paid.
+func paidAccount(card string, n int) string { return fmt.Sprintf("card:%s:paid:s%d", card, n) }
 
 // CardAPR is the card's APR in basis points, read at each close so a change
 // applies from the next statement.
