@@ -27,6 +27,9 @@ type Config interface {
 	CurrentNumber(ctx context.Context, number string) (string, error)
 	// MerchantBlocked reports whether the card's account has blocked the merchant (SPEC M22).
 	MerchantBlocked(ctx context.Context, account, merchant string) (bool, error)
+	// UserLimit is what an authorized user's number may spend in a calendar
+	// month, in cents; ok is false for a number with no limit (SPEC M28).
+	UserLimit(ctx context.Context, number string) (limit int64, ok bool, err error)
 	// Autopay is what the card's statements pay on their due date: AutopayOff,
 	// AutopayMin or AutopayFull (SPEC M24).
 	Autopay(ctx context.Context, card string) (string, error)
@@ -57,6 +60,13 @@ type StaticConfig struct {
 	Removed  map[string]bool    // authorized users' numbers that were removed
 	Blocked  map[[2]string]bool // {account, merchant} pairs the cardholder blocked
 	Autopays map[string]string  // card → autopay setting; missing is off
+	Users    map[string]bool    // authorized users' numbers
+	UserCaps map[string]int64   // user number → monthly spending limit, cents; missing is none
+}
+
+func (c StaticConfig) UserLimit(_ context.Context, number string) (int64, bool, error) {
+	limit, ok := c.UserCaps[number]
+	return limit, ok, nil
 }
 
 func (c StaticConfig) Autopay(_ context.Context, card string) (string, error) {
@@ -68,7 +78,7 @@ func (c StaticConfig) MerchantBlocked(_ context.Context, account, merchant strin
 }
 
 func (c StaticConfig) CardAccount(_ context.Context, number string) (CardNumber, error) {
-	return CardNumber{Account: cmp.Or(c.Numbers[number], number), Replaced: c.Next[number] != "", Removed: c.Removed[number]}, nil
+	return CardNumber{Account: cmp.Or(c.Numbers[number], number), Replaced: c.Next[number] != "", Removed: c.Removed[number], User: c.Users[number]}, nil
 }
 
 func (c StaticConfig) CurrentNumber(_ context.Context, number string) (string, error) {

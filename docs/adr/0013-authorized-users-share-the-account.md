@@ -15,10 +15,10 @@ subscription must follow that user's card, not the primary's.
 A user is a `card_numbers` row flagged `authorized_user`. Each replacement records its successor
 (`replaced_by`), and `CurrentNumber` follows that chain, so every card's lineage is its own.
 Removing a user sets `removed_at`: the number declines `Removed` and has no successor. Limit,
-balance, statement, points, velocity and status stay per account. There's no per-user limit.
+balance, statement, points, velocity and status stay per account. There's no per-user limit (until ADR 0014).
 
 ## Consequences
 
 Nothing keyed by account changes, and an existing account's chain is backfilled from its one live
 number. A per-user limit would need a second cap checked atomically with the account's (`PostWithin`
-takes one), so it waits for a real need. Spend isn't broken down by user: auths carry the account.
+takes one), so it waits for a real need. ADR 0014 adds it. Spend isn't broken down by user: auths carry the account.

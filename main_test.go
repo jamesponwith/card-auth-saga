@@ -53,6 +53,10 @@ func TestAdminArgs(t *testing.T) {
 		{[]string{"add-user", "card'1", "u1"}, "can't contain"},
 		{[]string{"remove-user", "u1"}, ""},
 		{[]string{"remove-user"}, "usage"},
+		{[]string{"set-user-limit", "u1", "50000"}, ""},
+		{[]string{"set-user-limit", "u1", "none"}, ""},
+		{[]string{"set-user-limit", "u1", "$500"}, "not a whole number"},
+		{[]string{"set-user-limit", "u1"}, "usage"},
 		{[]string{"numbers", "card-1"}, ""},
 		{[]string{"numbers"}, "usage"},
 		{[]string{"statements"}, "usage"},
@@ -87,7 +91,7 @@ func TestAdminCommands(t *testing.T) {
 			t.Fatalf("run %q: %v", args, err)
 		}
 	}
-	for _, args := range [][]string{{"set-limit", "card-1", "-1"}, {"set-apr", "card-1", "-1"}, {"set-apr", "no-such-card", "1999"},
+	for _, args := range [][]string{{"set-user-limit", "card-1", "100"}, {"set-limit", "card-1", "-1"}, {"set-apr", "card-1", "-1"}, {"set-apr", "no-such-card", "1999"},
 		{"set-autopay", "card-1", "sometimes"}, {"set-autopay", "no-such-card", "min"}} {
 		if err := run(ctx, args, env); err == nil {
 			t.Errorf("run %q succeeded, want an error", args)
@@ -104,7 +108,7 @@ func TestAdminCommands(t *testing.T) {
 
 	// After a replacement, the new number and the old one both name the account.
 	for _, args := range [][]string{{"replace", "card-1", "card-2"}, {"set-apr", "card-2", "1777"}, {"set-autopay", "card-2", "min"}, {"statements", "card-2"},
-		{"add-user", "card-2", "user-1"}, {"numbers", "card-1"}, {"remove-user", "user-1"}, {"freeze", "card-1"}, {"unfreeze", "card-2"}} {
+		{"add-user", "card-2", "user-1"}, {"set-user-limit", "user-1", "50000"}, {"numbers", "card-1"}, {"set-user-limit", "user-1", "none"}, {"remove-user", "user-1"}, {"freeze", "card-1"}, {"unfreeze", "card-2"}} {
 		if err := run(ctx, args, env); err != nil {
 			t.Fatalf("run %q: %v", args, err)
 		}

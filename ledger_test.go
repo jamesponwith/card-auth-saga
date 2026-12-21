@@ -113,7 +113,7 @@ func TestLedgerPosted(t *testing.T) {
 		if !posted(n("k")) {
 			t.Error("not Posted after posting")
 		}
-		if ok, err := l.PostWithin(ctx, n("over"), []string{n("a")}, 0, Entry{n("a"), 5}, Entry{n("b"), -5}); err != nil || ok {
+		if ok, err := l.PostWithin(ctx, n("over"), []Cap{{[]string{n("a")}, 0}}, Entry{n("a"), 5}, Entry{n("b"), -5}); err != nil || ok {
 			t.Fatalf("PostWithin over the limit = %v, %v; want declined", ok, err)
 		}
 		if posted(n("over")) {
@@ -143,7 +143,7 @@ func TestLedgerPostWithin(t *testing.T) {
 				if err := l.Post(ctx, n("seed"), Entry{n("h"), tt.seed}, Entry{n("otb"), -tt.seed}); err != nil {
 					t.Fatal(err)
 				}
-				ok, err := l.PostWithin(ctx, n("hold"), []string{n("h")}, 100, Entry{n("h"), tt.amount}, Entry{n("otb"), -tt.amount})
+				ok, err := l.PostWithin(ctx, n("hold"), []Cap{{[]string{n("h")}, 100}}, Entry{n("h"), tt.amount}, Entry{n("otb"), -tt.amount})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -158,12 +158,46 @@ func TestLedgerPostWithin(t *testing.T) {
 	}
 }
 
+// Every cap must hold: an account limit and a user's limit (SPEC M28) are
+// checked in the same atomic step.
+func TestLedgerPostWithinCaps(t *testing.T) {
+	tests := []struct {
+		name         string
+		seedH, seedU int64
+		amount       int64
+		want         bool
+	}{
+		{"both hold", 0, 0, 50, true},
+		{"the account cap fails", 70, 0, 40, false},
+		{"the user cap fails", 0, 50, 40, false},
+		{"both at their limits", 50, 30, 50, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			forEachLedger(t, func(t *testing.T, l Ledger, n func(string) string) {
+				ctx := context.Background()
+				if err := l.Post(ctx, n("seed"), Entry{n("h"), tt.seedH}, Entry{n("u"), tt.seedU}, Entry{n("otb"), -tt.seedH - tt.seedU}); err != nil {
+					t.Fatal(err)
+				}
+				caps := []Cap{{[]string{n("h")}, 100}, {[]string{n("u")}, 80}}
+				ok, err := l.PostWithin(ctx, n("hold"), caps, Entry{n("h"), tt.amount}, Entry{n("u"), tt.amount}, Entry{n("otb"), -2 * tt.amount})
+				if err != nil || ok != tt.want {
+					t.Fatalf("PostWithin = %v, %v; want %v", ok, err, tt.want)
+				}
+				if got, want := balance(t, l, n("u")), tt.seedU+map[bool]int64{true: tt.amount}[ok]; got != want {
+					t.Errorf("user balance = %d, want %d", got, want)
+				}
+			})
+		})
+	}
+}
+
 // A replayed key reports success even though re-checking now would fail.
 func TestLedgerPostWithinReplay(t *testing.T) {
 	forEachLedger(t, func(t *testing.T, l Ledger, n func(string) string) {
 		ctx := context.Background()
 		for range 2 {
-			ok, err := l.PostWithin(ctx, n("hold"), []string{n("h")}, 100, Entry{n("h"), 80}, Entry{n("otb"), -80})
+			ok, err := l.PostWithin(ctx, n("hold"), []Cap{{[]string{n("h")}, 100}}, Entry{n("h"), 80}, Entry{n("otb"), -80})
 			if err != nil || !ok {
 				t.Fatalf("PostWithin = %v, %v; want true, nil", ok, err)
 			}
@@ -184,7 +218,7 @@ func TestLedgerPostWithinConcurrent(t *testing.T) {
 		for i := range tries {
 			wg.Go(func() {
 				ok, err := l.PostWithin(context.Background(), n(fmt.Sprintf("hold-%d", i)),
-					[]string{n("h")}, limit, Entry{n("h"), each}, Entry{n("otb"), -each})
+					[]Cap{{[]string{n("h")}, limit}}, Entry{n("h"), each}, Entry{n("otb"), -each})
 				if err != nil {
 					t.Error(err)
 				}

@@ -2,7 +2,7 @@
 
 A card issuer's backend on Temporal, in Go: authorizations decided within a network's deadline,
 captures, refunds and disputes with reason codes; the network's clearing files; monthly statements with interest,
-autopay and history; rewards and redemption; card replacement and authorized users; subscriptions the cardholder can see and block; fraud velocity checks; and a
+autopay and history; rewards and redemption; card replacement and authorized users with monthly limits; subscriptions the cardholder can see and block; fraud velocity checks; and a
 double-entry MySQL ledger audited nightly. Built inside the
 [agentic flywheel](https://github.com/jamesponwith/agentic-flywheel):
 Intent → Build → Validate → Release → Operate → Learn.
@@ -170,14 +170,15 @@ the ID it was created with, here `card-1`: `statement:card-1`, the ledger's `car
 and the `CardID` every auth is tagged with. Admin commands accept any of a card's numbers.
 
 An authorized user gets a number of their own on the account (SPEC.md, M27; ADR 0013). They share the
-limit, balance, statement and points; there's no per-user limit. Each card's replacements form their
-own chain, so a user's subscriptions follow the user's card:
+limit, balance, statement and points, and can have a monthly limit of their own (M28; ADR 0014). Each
+card's replacements form their own chain, so a user's subscriptions follow the user's card:
 
 ```sh
 go run . add-user card-1b alex-1   # alex-1 authorizes on card-1's account
+go run . set-user-limit alex-1 50000   # alex-1 spends at most $500 a month (UTC); `none` lifts it
 go run . replace alex-1 alex-2     # the user's lost card; card-1b is untouched
 go run . remove-user alex-2        # alex-2 declines (Reason Removed); its subscriptions end
-go run . numbers card-1            # every number on the account: primary or user, live, replaced or removed
+go run . numbers card-1            # every number on the account, and each user's limit and spend this month
 ```
 
 A subscription charges a card every 30 days without the cardholder there (SPEC.md, M19). Each
@@ -345,15 +346,15 @@ It deploys a throwaway `-drill-load-` copy of the stack, runs the same test agai
 go test -run TestDrills -v .   # downloads + starts a Temporal dev server; add CAS_MYSQL_DSN for MySQL
 ```
 
-Twenty-two drills against a real server: worker killed mid-hold, duplicate capture/refund signals,
+Twenty-three drills against a real server: worker killed mid-hold, duplicate capture/refund signals,
 activities that commit then time out, Update-with-Start approved (sent twice) and declined,
 updates that land mid-step (a refund during settlement, the window closing mid-refund),
 increments with a split capture, three disputes on one charge (won, unanswered, lost), the worker process end to end (ops port,
 `/healthz`, metrics, shutdown), a MySQL outage named by `/healthz`, the audit (findings, command, schedule, health), two statement cycles across ContinueAsNew, a statement that pays itself,
 timeout reversals that land before, during and after the hold (and a decision in time), points redeemed for a statement credit,
 a clearing file of mismatched presentments, resent, and a presentment that lands after a closed card's last statement.
-On MySQL, five more: a card created twice with `set-limit` getting a single statement cycle, card replacement,
-authorized users (each card replaced on its own chain, a user removed), a subscription's life (replaced, frozen,
+On MySQL, six more: a card created twice with `set-limit` getting a single statement cycle, card replacement,
+authorized users (each card replaced on its own chain, a user removed), a user's monthly limit, a subscription's life (replaced, frozen,
 closed), and subscription controls (listing, blocking a merchant).
 Each asserts exact balances, then replays the recorded history.
 `CAS_UPDATE_GOLDEN=1` re-records `testdata/history-*.json`, which `go test -short` replays on every

@@ -46,15 +46,15 @@ func (l *MySQLLedger) Close() error { return l.db.Close() }
 func (l *MySQLLedger) Ping(ctx context.Context) error { return l.db.PingContext(ctx) }
 
 func (l *MySQLLedger) Post(ctx context.Context, key string, entries ...Entry) error {
-	_, err := l.PostWithin(ctx, key, nil, 0, entries...)
+	_, err := l.PostWithin(ctx, key, nil, entries...)
 	return err
 }
 
-func (l *MySQLLedger) PostWithin(ctx context.Context, key string, capped []string, limit int64, entries ...Entry) (bool, error) {
+func (l *MySQLLedger) PostWithin(ctx context.Context, key string, caps []Cap, entries ...Entry) (bool, error) {
 	if !balanced(entries) {
 		return false, ErrUnbalanced
 	}
-	ids := accountIDs(capped, entries)
+	ids := accountIDs(caps, entries)
 	marks := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
 	args := make([]any, len(ids))
 	for i, id := range ids {
@@ -101,7 +101,7 @@ func (l *MySQLLedger) PostWithin(ctx context.Context, key string, capped []strin
 		return false, err
 	}
 
-	if !within(balances, capped, limit, entries) {
+	if !within(balances, caps, entries) {
 		return false, nil // rollback releases the key, so a later retry re-checks
 	}
 	for _, e := range entries {
@@ -292,8 +292,8 @@ func (l *MySQLLedger) tx(ctx context.Context, f func(*sql.Tx) error) error {
 
 func (l *MySQLLedger) CardAccount(ctx context.Context, number string) (CardNumber, error) {
 	var n CardNumber
-	err := l.db.QueryRowContext(ctx, `SELECT account, replaced_at IS NOT NULL, removed_at IS NOT NULL FROM card_numbers WHERE number = ?`,
-		number).Scan(&n.Account, &n.Replaced, &n.Removed)
+	err := l.db.QueryRowContext(ctx, `SELECT account, replaced_at IS NOT NULL, removed_at IS NOT NULL, authorized_user FROM card_numbers WHERE number = ?`,
+		number).Scan(&n.Account, &n.Replaced, &n.Removed, &n.User)
 	if errors.Is(err, sql.ErrNoRows) {
 		return CardNumber{Account: number}, nil
 	}
@@ -368,8 +368,37 @@ func (l *MySQLLedger) ReplaceCard(ctx context.Context, number, replacement strin
 		if _, err := tx.ExecContext(ctx, `UPDATE card_numbers SET replaced_at = NOW(6), replaced_by = ? WHERE number = ?`, replacement, number); err != nil {
 			return err
 		}
-		return addNumber(ctx, tx, replacement, account, user)
+		if err := addNumber(ctx, tx, replacement, account, user); err != nil {
+			return err
+		}
+		// A user's replacement card keeps their limit.
+		_, err = tx.ExecContext(ctx, `UPDATE card_numbers n JOIN card_numbers o ON o.number = ?
+			SET n.spend_limit = o.spend_limit WHERE n.number = ?`, number, replacement)
+		return err
 	})
+}
+
+func (l *MySQLLedger) UserLimit(ctx context.Context, number string) (int64, bool, error) {
+	var limit sql.NullInt64
+	err := l.db.QueryRowContext(ctx, `SELECT spend_limit FROM card_numbers WHERE number = ?`, number).Scan(&limit)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	return limit.Int64, limit.Valid, err
+}
+
+// SetUserLimit sets or, with nil, lifts a live authorized user's monthly
+// spending limit (SPEC M28). A negative limit fails the column's CHECK.
+func (l *MySQLLedger) SetUserLimit(ctx context.Context, number string, limit *int64) error {
+	res, err := l.db.ExecContext(ctx, `UPDATE card_numbers SET spend_limit = ?
+		WHERE number = ? AND authorized_user AND replaced_at IS NULL AND removed_at IS NULL`, limit, number)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return cmp.Or(err, fmt.Errorf("%q isn't a live authorized user's number (set-limit sets the account's)", number))
+	}
+	return nil
 }
 
 // AddUser gives an authorized user a number of their own on the account that
@@ -439,11 +468,12 @@ func addNumber(ctx context.Context, tx *sql.Tx, number, account string, user boo
 type CardNumberRow struct {
 	Number, ReplacedBy string // ReplacedBy is empty for a number never replaced
 	User, Removed      bool
+	Limit              sql.NullInt64 // a user's monthly spending limit (SPEC M28)
 }
 
 // Numbers is every number on the account: the account's own first, then by number.
 func (l *MySQLLedger) Numbers(ctx context.Context, account string) ([]CardNumberRow, error) {
-	rows, err := l.db.QueryContext(ctx, `SELECT number, COALESCE(replaced_by, ''), authorized_user, removed_at IS NOT NULL
+	rows, err := l.db.QueryContext(ctx, `SELECT number, COALESCE(replaced_by, ''), authorized_user, removed_at IS NOT NULL, spend_limit
 		FROM card_numbers WHERE account = ? ORDER BY number = account DESC, number`, account)
 	if err != nil {
 		return nil, err
@@ -452,7 +482,7 @@ func (l *MySQLLedger) Numbers(ctx context.Context, account string) ([]CardNumber
 	var out []CardNumberRow
 	for rows.Next() {
 		var r CardNumberRow
-		if err := rows.Scan(&r.Number, &r.ReplacedBy, &r.User, &r.Removed); err != nil {
+		if err := rows.Scan(&r.Number, &r.ReplacedBy, &r.User, &r.Removed, &r.Limit); err != nil {
 			return nil, err
 		}
 		out = append(out, r)

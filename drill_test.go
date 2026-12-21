@@ -866,7 +866,11 @@ func TestDrills(t *testing.T) {
 		admin("replace", d.card, d.card+"-new")
 		d.waitSub(sub, func(s Subscription) bool { return s.Charged == 1_000 })
 		want := fmt.Sprintf("%[1]s\tprimary\treplaced by %[1]s-new\n%[1]s-new\tprimary\tlive\n%[2]s\tuser\treplaced by %[2]sb\n%[2]sb\tuser\tlive\n", d.card, user)
-		if got := admin("numbers", d.card+"-new"); got != want {
+		var got string
+		for line := range strings.Lines(admin("numbers", d.card+"-new")) { // a user's spend columns move with the subscription's charges
+			got += strings.Join(strings.SplitN(strings.TrimSuffix(line, "\n"), "\t", 4)[:3], "\t") + "\n"
+		}
+		if got != want {
 			t.Errorf("numbers =\n%s\nwant\n%s", got, want)
 		}
 
@@ -887,6 +891,45 @@ func TestDrills(t *testing.T) {
 		if got := balance(t, d.l, postedAccount(d.card)); got != 1_000 {
 			t.Errorf("posted = %d, want the user's two charges on the account", got)
 		}
+	})
+
+	// A user's limit caps their month (M28): a hold counts until it's released.
+	t.Run("user limits", func(t *testing.T) {
+		dsn := os.Getenv("CAS_MYSQL_DSN")
+		if dsn == "" {
+			t.Skip("card numbers live in MySQL; set CAS_MYSQL_DSN")
+		}
+		d := newDrill(t, c, "ulimit", nil)
+		d.startWorker()
+		ctx := context.Background()
+		admin := adminCLI(t, dsn, srv.FrontendHostPort())
+		capped := d.card + "-u"
+		admin("add-user", d.card, capped)
+		admin("set-user-limit", capped, "1500")
+		try := func(id string) Decision {
+			dec, err := authorizeWithin(ctx, c, id, AuthRequest{CardID: capped, Merchant: "shop", Amount: 1_000}, DecisionDeadline)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return dec
+		}
+		if dec := try(capped + "-a1"); !dec.Approved {
+			t.Errorf("first auth under the user's limit = %+v, want approved", dec)
+		}
+		if dec := try(capped + "-a2"); dec.Reason != DeclineOverLimit {
+			t.Errorf("auth past the user's limit = %+v, want declined OverLimit", dec)
+		}
+		if err := reverseAuth(ctx, c, capped+"-a1", AuthRequest{}); err != nil {
+			t.Fatal(err)
+		}
+		if dec := try(capped + "-a3"); !dec.Approved {
+			t.Errorf("auth after the reversal = %+v, want approved: the released hold gave the room back", dec)
+		}
+		wantLine := fmt.Sprintf("%s\tuser\tlive\tlimit $15.00\tspent $10.00 in %s\n", capped, time.Now().UTC().Format("2006-01"))
+		if got := admin("numbers", d.card); !strings.Contains(got, wantLine) {
+			t.Errorf("numbers =\n%s\nwant a line\n%s", got, wantLine)
+		}
+		_ = reverseAuth(ctx, c, capped+"-a3", AuthRequest{})
 	})
 
 	t.Run("subscription controls", func(t *testing.T) {
@@ -1365,12 +1408,12 @@ func (s *slowFirstLedger) first(key string) bool {
 }
 
 func (s *slowFirstLedger) Post(ctx context.Context, key string, entries ...Entry) error {
-	_, err := s.PostWithin(ctx, key, nil, 0, entries...)
+	_, err := s.PostWithin(ctx, key, nil, entries...)
 	return err
 }
 
-func (s *slowFirstLedger) PostWithin(ctx context.Context, key string, capped []string, limit int64, entries ...Entry) (bool, error) {
-	ok, err := s.Ledger.PostWithin(ctx, key, capped, limit, entries...)
+func (s *slowFirstLedger) PostWithin(ctx context.Context, key string, caps []Cap, entries ...Entry) (bool, error) {
+	ok, err := s.Ledger.PostWithin(ctx, key, caps, entries...)
 	if err == nil && s.first(key) {
 		time.Sleep(s.delay)
 	}

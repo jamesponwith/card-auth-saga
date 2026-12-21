@@ -79,6 +79,10 @@ type AuthRequest struct {
 	// has moved the money, so it skips the limit, status, block and velocity
 	// checks. The card must still exist.
 	Forced bool
+	// User is the authorized user's number the auth was made on, empty for
+	// the account's own; set by the workflow. The auth counts against that
+	// user's limit for SpendMonth (UTC "2006-01"), the month it was decided (SPEC M28).
+	User, SpendMonth string
 }
 
 // Capture is the payload of the capture signal or update. A final capture
@@ -165,6 +169,9 @@ func AuthorizeWorkflow(ctx workflow.Context, req AuthRequest) (AuthResult, error
 		if err := workflow.ExecuteLocalActivity(lctx, s.a.ResolveCard, req.CardID).Get(ctx, &number); err != nil {
 			s.holdErr, s.phase = err, phaseFailed
 			return AuthResult{}, err
+		}
+		if number.User {
+			req.User, req.SpendMonth = req.CardID, workflow.Now(ctx).UTC().Format("2006-01")
 		}
 		req.CardID = number.Account
 		s.req = req
@@ -554,6 +561,7 @@ type CardNumber struct {
 	Account  string
 	Replaced bool // the card has a newer number; this one declines
 	Removed  bool // an authorized user's number, taken off the account (M27); declines
+	User     bool // an authorized user's number (M27); runs from before M28 recorded none
 }
 
 // ResolveCard maps the number an auth presents to its card's account.
@@ -576,7 +584,7 @@ func (a *Activities) PlaceHold(ctx context.Context, req AuthRequest) (bool, erro
 		return false, temporal.NewNonRetryableApplicationError("unknown card", DeclineUnknownCard, nil)
 	}
 	if req.Forced { // already paid to the network: no check can refuse it, and it isn't an attempt
-		return true, a.Ledger.Post(ctx, stepKey(ctx, "hold"), Entry{holdsAccount(req.CardID), req.Amount}, Entry{openToBuyAccount(req.CardID), -req.Amount})
+		return true, a.Ledger.Post(ctx, stepKey(ctx, "hold"), holdEntries(req, req.Amount)...)
 	}
 	switch status, _, err := a.Config.CardStatus(ctx, req.CardID); {
 	case err != nil:
@@ -601,7 +609,7 @@ func (a *Activities) PlaceHold(ctx context.Context, req AuthRequest) (bool, erro
 	if n > VelocityMax {
 		return false, temporal.NewNonRetryableApplicationError(fmt.Sprintf("%d auths in %v", n, VelocityWindow), DeclineVelocity, nil)
 	}
-	return a.hold(ctx, "hold", req.CardID, req.Amount, limit)
+	return a.hold(ctx, "hold", req, req.Amount, limit)
 }
 
 // IncreaseHold raises an open hold under the same atomic limit check.
@@ -618,18 +626,48 @@ func (a *Activities) IncreaseHold(ctx context.Context, req AuthRequest, i Increm
 	if blocked, err := a.Config.MerchantBlocked(ctx, req.CardID, req.Merchant); err != nil || blocked {
 		return false, err
 	}
-	return a.hold(ctx, "hold:"+i.ID, req.CardID, i.Amount, limit)
+	return a.hold(ctx, "hold:"+i.ID, req, i.Amount, limit)
 }
 
-// hold posts amount into the card's holds if holds + posted stay within limit.
-// The limit is read just before; balances are checked under the ledger's row
+// hold posts amount into the card's holds if holds + posted stay within limit,
+// and an authorized user's month within their limit, if they have one (SPEC M28).
+// The limits are read just before; balances are checked under the ledger's row
 // locks, so a limit change racing an auth applies one value or the other.
-func (a *Activities) hold(ctx context.Context, step, card string, amount, limit int64) (bool, error) {
-	return a.Ledger.PostWithin(ctx, stepKey(ctx, step),
-		[]string{holdsAccount(card), postedAccount(card)}, limit,
-		Entry{holdsAccount(card), amount},
-		Entry{openToBuyAccount(card), -amount},
-	)
+func (a *Activities) hold(ctx context.Context, step string, req AuthRequest, amount, limit int64) (bool, error) {
+	caps := []Cap{{[]string{holdsAccount(req.CardID), postedAccount(req.CardID)}, limit}}
+	if req.User != "" {
+		userLimit, ok, err := a.Config.UserLimit(ctx, req.User)
+		if err != nil {
+			return false, err
+		}
+		if ok {
+			caps = append(caps, Cap{[]string{userSpendAccount(req.CardID, req.User, req.SpendMonth)}, userLimit})
+		}
+	}
+	return a.Ledger.PostWithin(ctx, stepKey(ctx, step), caps, holdEntries(req, amount)...)
+}
+
+// holdEntries move amount from open-to-buy into holds, and count it as the
+// authorized user's spend if the auth was made on a user's number.
+func holdEntries(req AuthRequest, amount int64) []Entry {
+	return append([]Entry{{holdsAccount(req.CardID), amount}, {openToBuyAccount(req.CardID), -amount}}, userSpend(req, amount)...)
+}
+
+// userSpend is the memo of an authorized user's spend in a month: holds
+// count, and what a hold releases unused comes back off (SPEC M28).
+// ponytail: refunds and chargebacks don't give the month's room back, and a
+// replaced number starts its month at zero; key the memo by the user, not the
+// number, and credit it on refunds if either matters.
+func userSpend(req AuthRequest, amount int64) []Entry {
+	if req.User == "" || amount == 0 {
+		return nil
+	}
+	return []Entry{{userSpendAccount(req.CardID, req.User, req.SpendMonth), amount}, {"card:" + req.CardID + ":spend", -amount}}
+}
+
+// userSpendAccount is what the account's authorized user has spent in a month.
+func userSpendAccount(card, user, month string) string {
+	return "card:" + card + ":spend:" + user + ":" + month
 }
 
 // CaptureHold clears the hold, posts the captured amount, and releases the rest.
@@ -650,11 +688,11 @@ type Settlement struct {
 
 // Settle posts a capture, a release, or both from the open hold.
 func (a *Activities) Settle(ctx context.Context, req AuthRequest, st Settlement) error {
-	return a.Ledger.Post(ctx, stepKey(ctx, st.Step),
-		Entry{holdsAccount(req.CardID), -(st.Capture + st.Release)},
-		Entry{postedAccount(req.CardID), st.Capture},
-		Entry{openToBuyAccount(req.CardID), st.Release},
-	)
+	return a.Ledger.Post(ctx, stepKey(ctx, st.Step), append([]Entry{
+		{holdsAccount(req.CardID), -(st.Capture + st.Release)},
+		{postedAccount(req.CardID), st.Capture},
+		{openToBuyAccount(req.CardID), st.Release},
+	}, userSpend(req, -st.Release)...)...)
 }
 
 // ReleaseHold returns the whole hold to open-to-buy (expiry, reversal, or a
