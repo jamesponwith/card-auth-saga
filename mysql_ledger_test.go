@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -486,6 +487,12 @@ func TestAuthorizedUsers(t *testing.T) {
 		{"another card's number", func() error { return l.AddUser(ctx, "card-1", "card-7") }, "in use"},
 		{"a closed card", func() error { return l.AddUser(ctx, "card-7", "u9") }, "closed"},
 		{"an unknown card", func() error { return l.AddUser(ctx, "nope", "u9") }, "no card"},
+		{"limit a user", func() error { return l.SetUserLimit(ctx, "u1", new(int64(50_000))) }, ""},
+		{"a negative limit", func() error { return l.SetUserLimit(ctx, "u1", new(int64(-1))) }, "constraint"},
+		{"limit the primary", func() error { return l.SetUserLimit(ctx, "card-1", new(int64(1))) }, "isn't a live"},
+		{"limit and lift u2's", func() error {
+			return errors.Join(l.SetUserLimit(ctx, "u2", new(int64(1))), l.SetUserLimit(ctx, "u2", nil))
+		}, ""},
 		{"replace a user's card", func() error { return l.ReplaceCard(ctx, "u1", "u1b") }, ""},
 		{"replace the primary", func() error { return l.ReplaceCard(ctx, "card-1", "card-2") }, ""},
 		{"remove a user", func() error { return l.RemoveUser(ctx, "u1b") }, ""},
@@ -495,6 +502,7 @@ func TestAuthorizedUsers(t *testing.T) {
 		{"remove an unknown number", func() error { return l.RemoveUser(ctx, "nope") }, "isn't a live"},
 		{"replace a removed number", func() error { return l.ReplaceCard(ctx, "u1b", "u1c") }, "removed"},
 		{"add a user through a removed number", func() error { return l.AddUser(ctx, "u1b", "u3") }, "removed"},
+		{"limit a removed user", func() error { return l.SetUserLimit(ctx, "u1b", nil) }, "isn't a live"},
 	}
 	for _, st := range steps {
 		if err := st.do(); (err == nil) != (st.wantErr == "") || err != nil && !strings.Contains(err.Error(), st.wantErr) {
@@ -502,8 +510,8 @@ func TestAuthorizedUsers(t *testing.T) {
 		}
 	}
 	for number, want := range map[string]CardNumber{
-		"u1": {Account: "card-1", Replaced: true}, "u1b": {Account: "card-1", Removed: true},
-		"u2": {Account: "card-1"}, "card-2": {Account: "card-1"},
+		"u1": {Account: "card-1", Replaced: true, User: true}, "u1b": {Account: "card-1", Removed: true, User: true},
+		"u2": {Account: "card-1", User: true}, "card-2": {Account: "card-1"},
 	} {
 		if got, err := l.CardAccount(ctx, number); err != nil || got != want {
 			t.Errorf("CardAccount(%s) = %+v, %v; want %+v", number, got, err, want)
@@ -515,8 +523,9 @@ func TestAuthorizedUsers(t *testing.T) {
 			t.Errorf("CurrentNumber(%s) = %q, %v; want %q", number, got, err, want)
 		}
 	}
-	want := []CardNumberRow{{"card-1", "card-2", false, false}, {"card-2", "", false, false},
-		{"u1", "u1b", true, false}, {"u1b", "", true, true}, {"u2", "", true, false}}
+	limit := sql.NullInt64{Int64: 50_000, Valid: true} // the replacement kept u1's limit
+	want := []CardNumberRow{{"card-1", "card-2", false, false, sql.NullInt64{}}, {"card-2", "", false, false, sql.NullInt64{}},
+		{"u1", "u1b", true, false, limit}, {"u1b", "", true, true, limit}, {"u2", "", true, false, sql.NullInt64{}}}
 	if got, err := l.Numbers(ctx, "card-1"); err != nil || !slices.Equal(got, want) {
 		t.Errorf("Numbers = %+v, %v; want %+v", got, err, want)
 	}

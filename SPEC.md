@@ -464,7 +464,7 @@ A cardholder can give someone else a card on their account (ADR 0013):
 
 - **Same account.** A user's number authorizes on the account like any of its numbers (M18): one
   limit, balance, statement, points, velocity count and status. Freezing or closing the card covers
-  every user. There's no per-user limit.
+  every user. A user can also have a monthly limit of their own (M28).
 - **Replacement is a chain.** Migration 11 adds `replaced_by`, `authorized_user` and `removed_at` to
   `card_numbers`, and backfills each replaced number's successor from its account's one live number.
   `replace` records the successor and passes the user flag on, so a user's lost card is replaced on
@@ -481,6 +481,28 @@ A cardholder can give someone else a card on their account (ADR 0013):
   or removed.
 - Runs started earlier replay unchanged: `ResolveCard`'s recorded results have no `Removed`, so they
   take the same branches.
+
+## Per-user limits (M28)
+
+A cardholder can cap what an authorized user spends each month (ADR 0014):
+`go run . set-user-limit <user-number> <cents>`, or `none` to lift it.
+
+- **What it caps.** What the user's number holds in a calendar month (UTC), on top of the account's
+  limit. A hold counts. What a capture or expiry releases comes back off. Refunds and chargebacks don't
+  give the room back. Over the limit declines `OverLimit`, like the account's limit.
+- **One atomic step.** `PostWithin` takes a list of caps. A user's hold also posts to a memo account
+  for that user and month, `card:<account>:spend:<user>:<month>`, which is balanced by
+  `card:<account>:spend`. Both caps are checked under the same row locks, so concurrent auths by one
+  user can't overspend either limit.
+- **The month** is the auth's decision time (`workflow.Now`), carried in the request as `SpendMonth`
+  with the user's number (`User`). Every later release from that hold credits the same month.
+- **Increments** check the user's limit too. **Forced presentments** count toward it but are never
+  refused (M23).
+- **Limits live** in `card_numbers.spend_limit` (migration 12, nullable, non-negative). Only a live
+  user's number takes one; a replacement keeps it, but starts its month's spend at zero.
+- `numbers <card>` shows each user's limit and what they've spent this month.
+- Runs started earlier replay unchanged: `ResolveCard`'s recorded results have no `User`, so they
+  carry no user, and no new commands are issued.
 
 ## Non-goals
 
@@ -518,6 +540,7 @@ A cardholder can give someone else a card on their account (ADR 0013):
 - **M25**: Statement history: every closed statement kept and listed, with what it has been paid.
 - **M26**: Dispute reasons: every dispute names one; fraud and duplicate claims cover the whole charge.
 - **M27**: Authorized users: more live numbers on one account, each with its own replacement chain (ADR 0013).
+- **M28**: Per-user limits: a user's monthly spend capped in the same atomic step as the account's limit (ADR 0014).
 
 ## Success criteria
 

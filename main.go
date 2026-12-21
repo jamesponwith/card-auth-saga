@@ -14,7 +14,8 @@
 //	card-auth-saga replace <card> <new-number>    a new number on the same account; the old one declines (MySQL)
 //	card-auth-saga add-user <card> <user-number>  an authorized user's own number on the account (MySQL)
 //	card-auth-saga remove-user <user-number>      the user's number declines Removed from now on (MySQL)
-//	card-auth-saga numbers <card>                 list the account's numbers: primary or user, live, replaced or removed (MySQL)
+//	card-auth-saga set-user-limit <user-number> <cents>|none   cap what the user spends each calendar month (MySQL)
+//	card-auth-saga numbers <card>                 list the account's numbers, and each user's limit and spend this month (MySQL)
 //	card-auth-saga block|unblock <card> <merchant>   decline the merchant's new auths, ending its subscriptions (MySQL)
 //	card-auth-saga audit                          run the ledger audit now; exits non-zero on findings
 //	card-auth-saga authorize <auth-id> <card> <merchant> <cents>   play the network: decide in 2s, or reverse
@@ -158,7 +159,7 @@ func run(ctx context.Context, args []string, env func(string) string) error {
 	return w.Run(stopped) // until ctx is cancelled: SIGINT or SIGTERM in main
 }
 
-var errUsage = errors.New("usage: card-auth-saga [set-limit <card> <cents> | set-apr <card> <basis-points> | set-autopay <card> off|min|full | set-rate <merchant> <points-per-dollar> | freeze|unfreeze|close <card> | replace <card> <new-number> | add-user <card> <user-number> | remove-user <user-number> | numbers <card> | block|unblock <card> <merchant> | authorize <auth-id> <card> <merchant> <cents> | subscribe <id> <card> <merchant> <cents> | unsubscribe <id> | subscriptions <card> | statements <card> | clear <file-id> <records.csv> | audit]")
+var errUsage = errors.New("usage: card-auth-saga [set-limit <card> <cents> | set-apr <card> <basis-points> | set-autopay <card> off|min|full | set-rate <merchant> <points-per-dollar> | freeze|unfreeze|close <card> | replace <card> <new-number> | add-user <card> <user-number> | remove-user <user-number> | set-user-limit <user-number> <cents>|none | numbers <card> | block|unblock <card> <merchant> | authorize <auth-id> <card> <merchant> <cents> | subscribe <id> <card> <merchant> <cents> | unsubscribe <id> | subscriptions <card> | statements <card> | clear <file-id> <records.csv> | audit]")
 
 // adminCmd applies a parsed admin command. Temporal options reach set-limit,
 // which also starts the card's statements.
@@ -178,6 +179,19 @@ func admin(args []string) (adminCmd, error) {
 	}
 	if args[0] == "remove-user" && len(args) == 2 && args[1] != "" {
 		return func(ctx context.Context, l *MySQLLedger, _ client.Options) error { return l.RemoveUser(ctx, args[1]) }, nil
+	}
+	if args[0] == "set-user-limit" && len(args) == 3 && args[1] != "" {
+		var limit *int64 // none lifts it
+		if args[2] != "none" {
+			n, err := strconv.ParseInt(args[2], 10, 64)
+			if err != nil {
+				return nil, fmt.Errorf("set-user-limit: %q is not a whole number or none", args[2])
+			}
+			limit = &n
+		}
+		return func(ctx context.Context, l *MySQLLedger, _ client.Options) error {
+			return l.SetUserLimit(ctx, args[1], limit)
+		}, nil
 	}
 	if args[0] == "statements" && len(args) == 2 && args[1] != "" {
 		return onAccount(args[1], func(ctx context.Context, l *MySQLLedger, _ client.Options, account string) error {
@@ -413,13 +427,27 @@ func printStatements(ctx context.Context, l Ledger, card string) error {
 	return nil
 }
 
-// printNumbers lists the account's numbers and what became of each.
+// printNumbers lists the account's numbers and what became of each, and each
+// user's limit and spend this month (SPEC M28).
 func printNumbers(ctx context.Context, l *MySQLLedger, account string) error {
 	rows, err := l.Numbers(ctx, account)
 	if err != nil {
 		return err
 	}
+	month := time.Now().UTC().Format("2006-01")
 	for _, r := range rows {
+		spend := ""
+		if r.User {
+			spent, err := l.Balance(ctx, userSpendAccount(account, r.Number, month))
+			if err != nil {
+				return err
+			}
+			limit := "no limit"
+			if r.Limit.Valid {
+				limit = "limit " + dollars(r.Limit.Int64)
+			}
+			spend = fmt.Sprintf("\t%s\tspent %s in %s", limit, dollars(spent), month)
+		}
 		role, state := "primary", "live"
 		if r.User {
 			role = "user"
@@ -430,7 +458,7 @@ func printNumbers(ctx context.Context, l *MySQLLedger, account string) error {
 		case r.ReplacedBy != "":
 			state = "replaced by " + r.ReplacedBy
 		}
-		fmt.Printf("%s\t%s\t%s\n", r.Number, role, state)
+		fmt.Printf("%s\t%s\t%s%s\n", r.Number, role, state, spend)
 	}
 	return nil
 }

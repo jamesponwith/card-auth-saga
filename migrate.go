@@ -105,6 +105,9 @@ var migrations = [][]string{
 		`UPDATE card_numbers old JOIN card_numbers cur ON cur.account = old.account AND cur.replaced_at IS NULL
 			SET old.replaced_by = cur.number WHERE old.replaced_at IS NOT NULL AND old.replaced_by IS NULL`,
 	},
+	{ // 12: an authorized user's monthly spending limit, cents; NULL is none (SPEC M28)
+		`ALTER TABLE card_numbers ADD COLUMN spend_limit BIGINT NULL CHECK (spend_limit >= 0)`,
+	},
 }
 
 // mysqlDupColumn is ADD COLUMN on a column that exists: MySQL has no

@@ -130,12 +130,12 @@ type narratedLedger struct {
 }
 
 func (n *narratedLedger) Post(ctx context.Context, key string, entries ...Entry) error {
-	_, err := n.PostWithin(ctx, key, nil, 0, entries...)
+	_, err := n.PostWithin(ctx, key, nil, entries...)
 	return err
 }
 
-func (n *narratedLedger) PostWithin(ctx context.Context, key string, capped []string, limit int64, entries ...Entry) (bool, error) {
-	ok, err := n.Ledger.PostWithin(ctx, key, capped, limit, entries...)
+func (n *narratedLedger) PostWithin(ctx context.Context, key string, caps []Cap, entries ...Entry) (bool, error) {
+	ok, err := n.Ledger.PostWithin(ctx, key, caps, entries...)
 	if err != nil || !ok {
 		return ok, err
 	}

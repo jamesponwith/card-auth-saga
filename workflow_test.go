@@ -416,6 +416,9 @@ func (brokenConfig) MerchantBlocked(context.Context, string, string) (bool, erro
 func (brokenConfig) Autopay(context.Context, string) (string, error) {
 	return "", errors.New("config store down")
 }
+func (brokenConfig) UserLimit(context.Context, string) (int64, bool, error) {
+	return 0, false, errors.New("config store down")
+}
 
 // A config store outage must fail the auth, not decline the card as unknown.
 func TestConfigOutageIsNotADecline(t *testing.T) {
@@ -578,6 +581,110 @@ func TestCardReplacement(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// An authorized user's limit caps what their number spends in a calendar
+// month: holds count, what a hold releases comes back off, and the account's
+// own number and other months are untouched (SPEC M28).
+func TestUserLimit(t *testing.T) {
+	expiring := auth("u1", 30_000)
+	expiring.HoldFor = hr
+	forced := auth("u1", 5_000)
+	forced.Forced = true
+	tests := []struct {
+		name      string
+		req       AuthRequest
+		seed      map[string]int64 // u1's spend by month, before the auth
+		steps     []step
+		want      AuthResult
+		wantSpend int64 // the presenting number's December spend afterwards
+	}{
+		{"under the limit", auth("u1", 20_000), nil, []step{upd(capture(hr, 20_000), "ok")},
+			AuthResult{Status: StatusCaptured, Captured: 20_000, Points: 200}, 20_000},
+		{"exactly at the limit", auth("u1", 10_000), map[string]int64{"2026-12": 20_000}, []step{upd(capture(hr, 10_000), "ok")},
+			AuthResult{Status: StatusCaptured, Captured: 10_000, Points: 100}, 30_000},
+		{"over the limit", auth("u1", 15_000), map[string]int64{"2026-12": 20_000}, nil,
+			AuthResult{Status: StatusDeclined, Reason: DeclineOverLimit}, 20_000},
+		{"last month's spend doesn't count", auth("u1", 30_000), map[string]int64{"2026-11": 30_000}, []step{upd(capture(hr, 30_000), "ok")},
+			AuthResult{Status: StatusCaptured, Captured: 30_000, Points: 300}, 30_000},
+		{"the account's own number isn't capped", auth("card-1", 50_000), map[string]int64{"2026-12": 30_000}, []step{upd(capture(hr, 50_000), "ok")},
+			AuthResult{Status: StatusCaptured, Captured: 50_000, Points: 500}, 0},
+		{"a user with no limit counts spend", auth("u2", 60_000), nil, []step{upd(capture(hr, 60_000), "ok")},
+			AuthResult{Status: StatusCaptured, Captured: 60_000, Points: 600}, 60_000},
+		{"a smaller capture gives the rest back", auth("u1", 30_000), nil, []step{upd(capture(hr, 10_000), "ok")},
+			AuthResult{Status: StatusCaptured, Captured: 10_000, Points: 100}, 10_000},
+		{"expiry gives it all back", expiring, nil, nil, AuthResult{Status: StatusExpired}, 0},
+		{"an increment past the limit declines", auth("u1", 20_000), nil,
+			[]step{upd(increment(hr, "i1", 15_000), "declined"), upd(increment(2*hr, "i2", 10_000), "ok"), upd(capture(3*hr, 30_000), "ok")},
+			AuthResult{Status: StatusCaptured, Captured: 30_000, Points: 300}, 30_000},
+		{"a forced post counts, past the limit", forced, map[string]int64{"2026-12": 30_000}, []step{upd(capture(hr, 5_000), "ok")},
+			AuthResult{Status: StatusCaptured, Captured: 5_000, Points: 50}, 35_000},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var s testsuite.WorkflowTestSuite
+			env := s.NewTestWorkflowEnvironment()
+			env.SetStartTime(time.Date(2026, 12, 31, 20, 0, 0, 0, time.UTC)) // December still, though captures land in January
+			cfg := card1()
+			cfg.Numbers = map[string]string{"u1": "card-1", "u2": "card-1"}
+			cfg.Users = map[string]bool{"u1": true, "u2": true}
+			cfg.UserCaps = map[string]int64{"u1": 30_000}
+			l := NewMemLedger()
+			for month, b := range tt.seed {
+				if err := l.Post(context.Background(), "seed:"+month, Entry{userSpendAccount("card-1", "u1", month), b}, Entry{"card:card-1:spend", -b}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			env.RegisterActivity(&Activities{Ledger: l, Config: cfg})
+			got := sendSteps(env, tt.steps)
+
+			env.ExecuteWorkflow(AuthorizeWorkflow, tt.req)
+
+			checkSteps(t, tt.steps, got)
+			var res AuthResult
+			if err := env.GetWorkflowResult(&res); err != nil {
+				t.Fatal(err)
+			}
+			if res != tt.want {
+				t.Errorf("result = %+v, want %+v", res, tt.want)
+			}
+			if got := balance(t, l, userSpendAccount("card-1", tt.req.CardID, "2026-12")); got != tt.wantSpend {
+				t.Errorf("%s's December spend = %d, want %d", tt.req.CardID, got, tt.wantSpend)
+			}
+			if total := l.Total(); total != 0 {
+				t.Errorf("ledger total = %d, want 0", total)
+			}
+			if b, err := l.Balance(context.Background(), userSpendAccount("card-1", "", "")); err != nil || b != 0 {
+				t.Errorf("a spend memo for no user = %d, %v: the account's own number keeps none", b, err)
+			}
+		})
+	}
+}
+
+// userLimitsDown is a config whose user limits can't be read.
+type userLimitsDown struct{ StaticConfig }
+
+func (userLimitsDown) UserLimit(context.Context, string) (int64, bool, error) {
+	return 0, false, errors.New("config store down")
+}
+
+// A user's limit that can't be read fails the auth rather than approve it uncapped.
+func TestUserLimitUnreadable(t *testing.T) {
+	var s testsuite.WorkflowTestSuite
+	env := s.NewTestWorkflowEnvironment()
+	cfg := card1()
+	cfg.Numbers, cfg.Users = map[string]string{"u1": "card-1"}, map[string]bool{"u1": true}
+	l := NewMemLedger()
+	env.RegisterActivity(&Activities{Ledger: l, Config: userLimitsDown{cfg}})
+
+	env.ExecuteWorkflow(AuthorizeWorkflow, auth("u1", 10_000))
+
+	if err := env.GetWorkflowError(); err == nil || !strings.Contains(err.Error(), "config store down") {
+		t.Errorf("workflow error = %v, want the config error", err)
+	}
+	if h := balance(t, l, holdsAccount("card-1")); h != 0 {
+		t.Errorf("holds = %d, want none placed", h)
 	}
 }
 

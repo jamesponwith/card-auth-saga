@@ -23,10 +23,11 @@ var ErrUnbalanced = errors.New("ledger: posting needs at least two legs summing 
 // key: re-posting a key is a no-op, so a retried activity never double-posts.
 type Ledger interface {
 	Post(ctx context.Context, key string, entries ...Entry) error
-	// PostWithin posts only if, after the posting, the capped accounts' balances
-	// sum to at most limit. The check and the posting are one atomic step.
-	// It reports whether the posting is in the ledger (true for a replayed key).
-	PostWithin(ctx context.Context, key string, capped []string, limit int64, entries ...Entry) (bool, error)
+	// PostWithin posts only if, after the posting, every cap holds: its
+	// accounts' balances sum to at most its limit. The checks and the posting
+	// are one atomic step. It reports whether the posting is in the ledger
+	// (true for a replayed key).
+	PostWithin(ctx context.Context, key string, caps []Cap, entries ...Entry) (bool, error)
 	Balance(ctx context.Context, account string) (int64, error)
 	// Posted reports whether key's posting is in the ledger.
 	Posted(ctx context.Context, key string) (bool, error)
@@ -47,6 +48,12 @@ type Ledger interface {
 	Statements(ctx context.Context, card string) ([]StatementRecord, error)
 }
 
+// Cap is one of PostWithin's limits: Accounts must sum to at most Limit.
+type Cap struct {
+	Accounts []string
+	Limit    int64
+}
+
 // StatementRecord is a closed statement as the card's history keeps it (SPEC
 // M25). Paid is read from the statement's paid account, so it stays current.
 type StatementRecord struct {
@@ -64,8 +71,11 @@ func balanced(entries []Entry) bool {
 
 // accountIDs returns the distinct accounts touched, sorted so every
 // transaction locks rows in the same order and can't deadlock another.
-func accountIDs(capped []string, entries []Entry) []string {
-	ids := slices.Clone(capped)
+func accountIDs(caps []Cap, entries []Entry) []string {
+	var ids []string
+	for _, c := range caps {
+		ids = append(ids, c.Accounts...)
+	}
 	for _, e := range entries {
 		ids = append(ids, e.Account)
 	}
@@ -73,19 +83,24 @@ func accountIDs(capped []string, entries []Entry) []string {
 	return slices.Compact(ids)
 }
 
-// within reports whether the capped accounts (distinct ids) stay at or under
-// limit once the entries are applied to the current balances.
-func within(balances map[string]int64, capped []string, limit int64, entries []Entry) bool {
-	var used int64
-	for _, id := range capped {
-		used += balances[id]
-	}
-	for _, e := range entries {
-		if slices.Contains(capped, e.Account) {
-			used += e.Amount
+// within reports whether each cap's accounts (distinct ids) stay at or under
+// its limit once the entries are applied to the current balances.
+func within(balances map[string]int64, caps []Cap, entries []Entry) bool {
+	for _, c := range caps {
+		var used int64
+		for _, id := range c.Accounts {
+			used += balances[id]
+		}
+		for _, e := range entries {
+			if slices.Contains(c.Accounts, e.Account) {
+				used += e.Amount
+			}
+		}
+		if used > c.Limit {
+			return false
 		}
 	}
-	return used <= limit
+	return true
 }
 
 // MemLedger is the in-memory Ledger used by unit tests.
@@ -152,11 +167,11 @@ func (l *MemLedger) RecordAttempt(_ context.Context, card, id string, at time.Ti
 }
 
 func (l *MemLedger) Post(ctx context.Context, key string, entries ...Entry) error {
-	_, err := l.PostWithin(ctx, key, nil, 0, entries...)
+	_, err := l.PostWithin(ctx, key, nil, entries...)
 	return err
 }
 
-func (l *MemLedger) PostWithin(_ context.Context, key string, capped []string, limit int64, entries ...Entry) (bool, error) {
+func (l *MemLedger) PostWithin(_ context.Context, key string, caps []Cap, entries ...Entry) (bool, error) {
 	if !balanced(entries) {
 		return false, ErrUnbalanced
 	}
@@ -165,7 +180,7 @@ func (l *MemLedger) PostWithin(_ context.Context, key string, capped []string, l
 	if l.posted[key] {
 		return true, nil
 	}
-	if !within(l.balances, capped, limit, entries) {
+	if !within(l.balances, caps, entries) {
 		return false, nil
 	}
 	for _, e := range entries {
