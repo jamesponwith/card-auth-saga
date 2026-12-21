@@ -12,6 +12,7 @@ import (
 
 	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/serviceerror"
+	workflowpb "go.temporal.io/api/workflow/v1"
 	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/converter"
@@ -42,6 +43,7 @@ const (
 	CheckStuckStatement = "stuck-statement"
 	CheckFailedWorkflow = "failed-workflow"
 	CheckOrphanedHold   = "orphaned-hold"
+	CheckUnbilled       = "unbilled"
 )
 
 // Finding is one broken invariant. Subject is a card ID or a workflow, empty
@@ -184,6 +186,11 @@ func (a *Activities) AuditWorkflows(ctx context.Context, cut AuditCutoffs) ([]Fi
 	if err != nil {
 		return nil, err
 	}
+	unbilled, err := a.unbilledCards(ctx)
+	if err != nil {
+		return nil, err
+	}
+	findings = append(findings, unbilled...)
 	ts := func(t time.Time) string { return "'" + t.UTC().Format(time.RFC3339Nano) + "'" }
 	checks := []struct{ check, query string }{
 		{CheckStuckAuth, "WorkflowType = 'AuthorizeWorkflow' AND ExecutionStatus = 'Running' AND StartTime < " + ts(cut.StuckAuthBefore)},
@@ -191,25 +198,36 @@ func (a *Activities) AuditWorkflows(ctx context.Context, cut AuditCutoffs) ([]Fi
 		{CheckFailedWorkflow, "(ExecutionStatus = 'Failed' OR ExecutionStatus = 'TimedOut') AND CloseTime > " + ts(cut.FailedAfter)},
 	}
 	for _, ch := range checks {
-		var token []byte
-		for {
-			res, err := a.Temporal.ListWorkflow(ctx, &workflowservice.ListWorkflowExecutionsRequest{Query: ch.query, NextPageToken: token})
-			if err != nil {
-				return nil, fmt.Errorf("%s: %w", ch.check, err)
+		if err := a.eachWorkflow(ctx, ch.query, func(w *workflowpb.WorkflowExecutionInfo) error {
+			detail := fmt.Sprintf("%s started %s", w.GetType().GetName(), w.GetStartTime().AsTime().UTC().Format(time.RFC3339))
+			if ch.check == CheckFailedWorkflow {
+				detail = fmt.Sprintf("%s %s at %s", w.GetType().GetName(), statusName(w.GetStatus()), w.GetCloseTime().AsTime().UTC().Format(time.RFC3339))
 			}
-			for _, w := range res.GetExecutions() {
-				detail := fmt.Sprintf("%s started %s", w.GetType().GetName(), w.GetStartTime().AsTime().UTC().Format(time.RFC3339))
-				if ch.check == CheckFailedWorkflow {
-					detail = fmt.Sprintf("%s %s at %s", w.GetType().GetName(), statusName(w.GetStatus()), w.GetCloseTime().AsTime().UTC().Format(time.RFC3339))
-				}
-				findings = append(findings, Finding{ch.check, w.GetExecution().GetWorkflowId(), detail})
-			}
-			if token = res.GetNextPageToken(); len(token) == 0 {
-				break
-			}
+			findings = append(findings, Finding{ch.check, w.GetExecution().GetWorkflowId(), detail})
+			return nil
+		}); err != nil {
+			return nil, fmt.Errorf("%s: %w", ch.check, err)
 		}
 	}
 	return findings, nil
+}
+
+// eachWorkflow calls fn on every execution the visibility query lists.
+func (a *Activities) eachWorkflow(ctx context.Context, query string, fn func(*workflowpb.WorkflowExecutionInfo) error) error {
+	for token := []byte(nil); ; {
+		res, err := a.Temporal.ListWorkflow(ctx, &workflowservice.ListWorkflowExecutionsRequest{Query: query, NextPageToken: token})
+		if err != nil {
+			return err
+		}
+		for _, w := range res.GetExecutions() {
+			if err := fn(w); err != nil {
+				return err
+			}
+		}
+		if token = res.GetNextPageToken(); len(token) == 0 {
+			return nil
+		}
+	}
 }
 
 func statusName(s enumspb.WorkflowExecutionStatus) string {
@@ -277,39 +295,52 @@ func (a *Activities) countWorkflows(ctx context.Context, query string) (int64, e
 	return res.GetCount(), err
 }
 
-// orphanRecheck is how long suspected orphaned holds wait before they are
-// checked again: long enough for a just-started auth to reach visibility.
-var orphanRecheck = 2 * time.Second
+// auditRecheck is how long a suspect waits before it is checked again: long
+// enough for a just-started workflow to reach visibility.
+var auditRecheck = 2 * time.Second
 
-// orphanedHolds finds cards holding money with no auth running on them: a
-// hold nothing will ever capture or release. It lists the running auths once
-// (not one query per card), and reports only cards that look orphaned on two
-// passes orphanRecheck apart, so an auth that settled or started mid-audit
-// isn't one.
-func (a *Activities) orphanedHolds(ctx context.Context) ([]Finding, error) {
-	if n, err := a.untaggedAuths(ctx); err != nil || n > 0 {
-		return nil, err // auths from before tagging can't be attributed yet
-	}
-	first, err := a.unclaimedHolds(ctx)
+// confirmed runs scan twice, auditRecheck apart, and keeps the cards both
+// passes found, with the second pass's amounts. What visibility hadn't caught
+// up on, or what settled in between, isn't a finding.
+func confirmed(ctx context.Context, scan func(context.Context) (map[string]int64, error)) (map[string]int64, error) {
+	first, err := scan(ctx)
 	if err != nil || len(first) == 0 {
 		return nil, err
 	}
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
-	case <-time.After(orphanRecheck):
+	case <-time.After(auditRecheck):
 	}
-	second, err := a.unclaimedHolds(ctx)
-	if err != nil {
-		return nil, err
+	second, err := scan(ctx)
+	maps.DeleteFunc(second, func(card string, _ int64) bool { _, ok := first[card]; return !ok })
+	return second, err
+}
+
+// orphanedHolds finds cards holding money with no auth running on them: a
+// hold nothing will ever capture or release.
+func (a *Activities) orphanedHolds(ctx context.Context) ([]Finding, error) {
+	if n, err := a.untaggedAuths(ctx); err != nil || n > 0 {
+		return nil, err // auths from before tagging can't be attributed yet
 	}
+	held, err := confirmed(ctx, a.unclaimedHolds)
 	var findings []Finding
-	for _, card := range slices.Sorted(maps.Keys(second)) {
-		if first[card] > 0 {
-			findings = append(findings, Finding{CheckOrphanedHold, card, fmt.Sprintf("holds %d with no auth running", second[card])})
-		}
+	for _, card := range slices.Sorted(maps.Keys(held)) {
+		findings = append(findings, Finding{CheckOrphanedHold, card, fmt.Sprintf("holds %d with no auth running", held[card])})
 	}
-	return findings, nil
+	return findings, err
+}
+
+// unbilledCards finds cards with a posted balance and no statement running:
+// money nothing will bill, or credit back. A forced post landing as a closed
+// card's final statement ends is one (SPEC M23); so is a terminated statement.
+func (a *Activities) unbilledCards(ctx context.Context) ([]Finding, error) {
+	owed, err := confirmed(ctx, a.unstatedBalances)
+	var findings []Finding
+	for _, card := range slices.Sorted(maps.Keys(owed)) {
+		findings = append(findings, Finding{CheckUnbilled, card, fmt.Sprintf("posted %d with no statement running", owed[card])})
+	}
+	return findings, err
 }
 
 // unclaimedHolds is each card holding money with no running auth, and how much.
@@ -317,36 +348,48 @@ func (a *Activities) orphanedHolds(ctx context.Context) ([]Finding, error) {
 // page both by card when the ledger outgrows a worker.
 func (a *Activities) unclaimedHolds(ctx context.Context) (map[string]int64, error) {
 	running := map[string]bool{}
-	query := "WorkflowType = 'AuthorizeWorkflow' AND ExecutionStatus = 'Running'"
-	for token := []byte(nil); ; {
-		res, err := a.Temporal.ListWorkflow(ctx, &workflowservice.ListWorkflowExecutionsRequest{Query: query, NextPageToken: token})
-		if err != nil {
-			return nil, err
+	if err := a.eachWorkflow(ctx, "WorkflowType = 'AuthorizeWorkflow' AND ExecutionStatus = 'Running'", func(w *workflowpb.WorkflowExecutionInfo) error {
+		p := w.GetSearchAttributes().GetIndexedFields()[CardIDAttribute.GetName()]
+		if p == nil {
+			return nil
 		}
-		for _, w := range res.GetExecutions() {
-			if p := w.GetSearchAttributes().GetIndexedFields()[CardIDAttribute.GetName()]; p != nil {
-				var card string
-				if err := converter.GetDefaultDataConverter().FromPayload(p, &card); err != nil {
-					return nil, err
-				}
-				running[card] = true
-			}
-		}
-		if token = res.GetNextPageToken(); len(token) == 0 {
-			break
-		}
+		var card string
+		err := converter.GetDefaultDataConverter().FromPayload(p, &card)
+		running[card] = true
+		return err
+	}); err != nil {
+		return nil, err
 	}
+	return a.cardBalances(ctx, "holds", func(card string, b int64) bool { return b > 0 && !running[card] })
+}
+
+// unstatedBalances is each card with a posted balance and no running
+// statement, and the balance. ponytail: in memory, as unclaimedHolds.
+func (a *Activities) unstatedBalances(ctx context.Context) (map[string]int64, error) {
+	running := map[string]bool{}
+	if err := a.eachWorkflow(ctx, "WorkflowType = 'StatementWorkflow' AND ExecutionStatus = 'Running'", func(w *workflowpb.WorkflowExecutionInfo) error {
+		running[strings.TrimPrefix(w.GetExecution().GetWorkflowId(), StatementWorkflowID(""))] = true
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	return a.cardBalances(ctx, "posted", func(card string, b int64) bool { return b != 0 && !running[card] })
+}
+
+// cardBalances is every card's balance in its account of this kind, for the
+// cards keep picks.
+func (a *Activities) cardBalances(ctx context.Context, kind string, keep func(card string, b int64) bool) (map[string]int64, error) {
 	accounts, err := a.Ledger.Accounts(ctx)
 	if err != nil {
 		return nil, err
 	}
-	unclaimed := map[string]int64{}
+	picked := map[string]int64{}
 	for id, b := range accounts {
 		rest, ok := strings.CutPrefix(id, "card:")
-		card, isHolds := strings.CutSuffix(rest, ":holds")
-		if ok && isHolds && b > 0 && !strings.Contains(card, ":") && !running[card] {
-			unclaimed[card] = b
+		card, isKind := strings.CutSuffix(rest, ":"+kind)
+		if ok && isKind && !strings.Contains(card, ":") && keep(card, b) {
+			picked[card] = b
 		}
 	}
-	return unclaimed, nil
+	return picked, nil
 }

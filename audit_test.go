@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"testing"
@@ -96,5 +97,22 @@ func TestAuditWorkflow(t *testing.T) {
 	}
 	if want := []Finding{{CheckHolds, "c1", "holds = -100"}}; fmt.Sprint(report.Findings) != fmt.Sprint(want) {
 		t.Errorf("findings = %v, want %v", report.Findings, want)
+	}
+}
+
+// A suspect is a finding only if the second pass finds it too: one that
+// settled, or that visibility hadn't caught up on, is dropped.
+func TestConfirmedTakesBothPasses(t *testing.T) {
+	old := auditRecheck
+	auditRecheck = 0
+	t.Cleanup(func() { auditRecheck = old })
+	passes := []map[string]int64{{"settled": 1, "stuck": 2}, {"stuck": 3, "new": 4}}
+	got, err := confirmed(t.Context(), func(context.Context) (map[string]int64, error) {
+		p := passes[0]
+		passes = passes[1:]
+		return p, nil
+	})
+	if err != nil || !maps.Equal(got, map[string]int64{"stuck": 3}) {
+		t.Errorf("confirmed = %v, %v; want only stuck, at the second pass's 3", got, err)
 	}
 }

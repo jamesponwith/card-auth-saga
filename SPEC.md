@@ -206,6 +206,7 @@ on demand with `go run . audit`. It reports findings rather than fixing anything
 | Stuck statements | no `StatementWorkflow` run older than two cycles (60 days) |
 | Failures | no workflow failed or timed out since the previous audit (the last 24h) |
 | Orphaned holds | no card holds money while no auth runs on it (checked twice, 2s apart, so an auth settling mid-audit isn't reported) |
+| Unbilled | no card has a posted balance, owed or a credit, while no statement runs on it (checked twice the same way, so a ContinueAsNew isn't reported) |
 
 - The workflow's result is the report, and each finding is logged. While the most recent scheduled
   audit has findings, `/healthz` reports `degraded: audit: <n> findings`, so the Operate prober files
@@ -398,7 +399,7 @@ record is planned, then applied, one at a time:
   can land after that. A forced post restarts them if they ended (`COMPLETED`), at the next statement
   number, because ledger keys and paid memos are per statement number. A card that never had
   statements, or whose statements were terminated, is left alone. Accepted race: a post landing
-  during the final close's last workflow task restarts nothing.
+  during the final close's last workflow task restarts nothing; the audit's `unbilled` check names it.
 - Old runs replay unchanged. The `auth` query records nothing, and `Forced` and `Capture.Record` are
   zero in every earlier history.
 

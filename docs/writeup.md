@@ -82,7 +82,7 @@ history:
 | Autopay | A card on full autopay owes $500 at its first close | Paid in full on day 4: no fee, no interest; statement 2 owes nothing; the closed run replays |
 | Disputes | Seconds-long deadlines: one dispute contested and won, one the merchant never answers, one contested and lost | $250 charged back, $50 rebilled, 150 points kept; the history replays |
 | Worker process | `run` as `main` calls it: ops port taken, then started, probed, cancelled | Refuses to start without its ops port; `/healthz` ok with the version; SDK metrics served; stops on cancel and closes the port |
-| Audit | A live hold and a failing workflow; the audit command; the schedule created twice and triggered, then triggered again with no worker | Both named; the command exits with the failure; one schedule; `/healthz` degraded by its findings, and still degraded while the next audit runs |
+| Audit | A live hold and a failing workflow; a stray hold; a credit with no statement beside a billed card and a paid-off one; the audit command; the schedule created twice and triggered, then triggered again with no worker | Both named; the stray hold orphaned; only the credit unbilled; the command exits naming both; one schedule; `/healthz` degraded by its findings, and still degraded while the next audit runs |
 | Card lifecycle (MySQL) | `set-limit` a new card, then raise its limit | One running statement cycle, same run both times |
 | Updates mid-step | Every write stalls 1.5s; a refund update is sent the moment its capture returns, twice with one update ID, and the 1s window closes while it posts | One refund; points clawed back; a new update ID for the same refund is rejected |
 | MySQL outage | `/healthz` while the database refuses connections | `degraded: mysql: connection refused` |
@@ -176,6 +176,8 @@ Each safeguard was removed on purpose to confirm a test notices:
 | A cardholder's payment can't take autopay's ID | `TestStatementAutopay`: autopay posts nothing and the fee lands |
 | Every auth tags itself with its card | *auth tags CardID*; audit drill: an orphan reported for a card whose auth is running |
 | Orphaned holds are found, but not while untagged auths run | audit drill: a stray hold missed, or reported despite an untagged auth |
+| A balance, owed or a credit, with no statement running is unbilled | audit drill: the credit missed, or a billed or paid-off card reported; the audit command doesn't name it |
+| A suspect is a finding only if both passes find it | `TestConfirmedTakesBothPasses`: a settled card reported |
 | A closed card's statements wait for its last running auth | audit drill: statements end with an auth still open |
 | A card's velocity attempts are serialized, with strictly increasing times | *record attempt concurrent* on MySQL: repeated counts; *record attempt*: a late attempt undercounted |
 | An increment claims the hold | *capture during increment rejected*: otherwise a final capture strands the increment |
