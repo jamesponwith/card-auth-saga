@@ -72,7 +72,7 @@ func TestDemo(t *testing.T) {
 	step(day, "first shipment: capture $200", CaptureSignal, Capture{Amount: 20_000, Partial: true})
 	step(2*day, "last shipment: capture $250", CaptureSignal, Capture{Amount: 25_000})
 	step(3*day, "refund r1 $50", RefundSignal, Refund{ID: "r1", Amount: 5_000})
-	step(4*day, "dispute d1 $100", DisputeUpdate, Dispute{ID: "d1", Amount: 10_000})
+	step(4*day, "dispute d1 $100", DisputeUpdate, Dispute{ID: "d1", Amount: 10_000, Reason: ReasonNotAsDescribed})
 	step(5*day, "merchant contests d1", MerchantResponseUpdate, MerchantResponse{DisputeID: "d1"})
 	step(6*day, "analyst rules for the cardholder", ResolveDisputeUpdate, Ruling{DisputeID: "d1", CardholderWins: true})
 

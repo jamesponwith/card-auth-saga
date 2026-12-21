@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"go.temporal.io/sdk/temporal"
@@ -28,10 +29,22 @@ const (
 	StageMerchantWon      = "merchant-won"
 )
 
+// Dispute reasons, as the cardholder gives them (SPEC M26).
+const (
+	ReasonFraud              = "fraud"                // they didn't make the purchase
+	ReasonDuplicate          = "duplicate"            // it was charged twice; this is the copy
+	ReasonNotReceived        = "not-received"         // paid for, never arrived
+	ReasonNotAsDescribed     = "not-as-described"     // arrived, but not what was sold
+	ReasonCreditNotProcessed = "credit-not-processed" // the merchant promised a refund that never came
+)
+
+var disputeReasons = []string{ReasonFraud, ReasonDuplicate, ReasonNotReceived, ReasonNotAsDescribed, ReasonCreditNotProcessed}
+
 // Dispute opens a dispute on part or all of a captured charge.
 type Dispute struct {
 	ID     string
-	Amount int64 // cents
+	Amount int64  // cents
+	Reason string // one of disputeReasons
 }
 
 // MerchantResponse is the merchant's answer, relayed by the network.
@@ -51,6 +64,7 @@ type DisputeState struct {
 	ID     string
 	Amount int64
 	Stage  string
+	Reason string // empty for disputes opened before reasons
 }
 
 type disputeState struct {
@@ -61,7 +75,9 @@ type disputeState struct {
 func (s *authState) registerDisputes(ctx workflow.Context) error {
 	return errors.Join(
 		workflow.SetUpdateHandlerWithOptions(ctx, DisputeUpdate, s.openDispute,
-			workflow.UpdateHandlerOptions{Validator: func(_ workflow.Context, d Dispute) error { return s.checkDispute(d) }}),
+			workflow.UpdateHandlerOptions{Validator: func(_ workflow.Context, d Dispute) error {
+				return cmp.Or(s.checkReason(d), s.checkDispute(d))
+			}}),
 		workflow.SetUpdateHandlerWithOptions(ctx, MerchantResponseUpdate, s.merchantResponds,
 			workflow.UpdateHandlerOptions{Validator: func(_ workflow.Context, r MerchantResponse) error {
 				_, err := s.disputeAt(r.DisputeID, StageAwaitingMerchant)
@@ -96,6 +112,21 @@ func (s *authState) checkDispute(d Dispute) error {
 	return nil
 }
 
+// checkReason requires a known reason, and the whole undisputed rest of the
+// charge for one that disowns the charge itself: a purchase the cardholder
+// didn't make, or a second copy of one. Only the validator checks it, so
+// disputes opened before reasons still replay through the handler.
+func (s *authState) checkReason(d Dispute) error {
+	left := s.captured - s.reserved - s.disputed
+	switch {
+	case !slices.Contains(disputeReasons, d.Reason):
+		return fmt.Errorf("dispute reason %q: want one of %v", d.Reason, disputeReasons)
+	case (d.Reason == ReasonFraud || d.Reason == ReasonDuplicate) && d.Amount != left:
+		return fmt.Errorf("a %s dispute covers the whole %d left, not %d", d.Reason, left, d.Amount)
+	}
+	return nil
+}
+
 // disputeAt is the dispute with this ID, if it's at the given stage.
 func (s *authState) disputeAt(id, stage string) (*disputeState, error) {
 	ds := s.disputes[id]
@@ -114,7 +145,7 @@ func (s *authState) openDispute(ctx workflow.Context, d Dispute) error {
 	if err := s.checkDispute(d); err != nil {
 		return err
 	}
-	ds := &disputeState{DisputeState: DisputeState{ID: d.ID, Amount: d.Amount, Stage: StageAwaitingMerchant}}
+	ds := &disputeState{DisputeState: DisputeState{ID: d.ID, Amount: d.Amount, Stage: StageAwaitingMerchant, Reason: d.Reason}}
 	s.disputes[d.ID] = ds
 	s.disputeOrder = append(s.disputeOrder, d.ID)
 	s.disputed += d.Amount
