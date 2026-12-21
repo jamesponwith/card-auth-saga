@@ -402,6 +402,27 @@ record is planned, then applied, one at a time:
 - Old runs replay unchanged. The `auth` query records nothing, and `Forced` and `Capture.Record` are
   zero in every earlier history.
 
+## Autopay (M24)
+
+A cardholder can have each statement pay itself on its due date: `go run . set-autopay <card>
+off|min|full` (migration 9, `cards.autopay`, default `off`, per account so it survives replacement).
+
+- **When:** on the due day, before the late fee check, so an autopaid statement never takes the fee.
+  The setting is read then, so a change applies to the next due date, even mid-cycle.
+- **How much:** `min` pays the minimum due, `full` the statement balance, less whatever the statement
+  has been paid since it closed. Nothing is due on a credit, a zero balance, or the first cycle.
+- **A payment like any other.** It posts through `Pay` with payment ID `autopay:s<N>`, so it counts
+  toward the minimum and the grace period, posts once however often the activity retries, and a
+  `full` autopay waives the next interest. The `pay` update rejects IDs starting `autopay:`, so a
+  cardholder's payment can't take that key first.
+- **It pays the statement, not today's balance.** A refund or redemption since the close isn't a
+  payment, so a `full` autopay still pays the whole statement and leaves a credit.
+- **No bank.** There's no funding account to fail, so autopay always succeeds; real money is a non-goal.
+- Accepted race: a `pay` still posting while autopay reads the paid total is paid twice over, and
+  the overpayment is a credit.
+- Old runs replay unchanged (`GetVersion("autopay")`), and the statement golden history from before is
+  kept.
+
 ## Non-goals
 
 - Real card networks (ISO 8583), PCI scope, or real money.
@@ -434,6 +455,7 @@ record is planned, then applied, one at a time:
 - **M21**: Points redemption for statement credit.
 - **M22**: Subscription controls: list a card's subscriptions, block a merchant.
 - **M23**: Clearing: post every presentment once, matched to its auth or forced (ADR 0012).
+- **M24**: Autopay: a statement pays its minimum or full balance on the due date.
 
 ## Success criteria
 

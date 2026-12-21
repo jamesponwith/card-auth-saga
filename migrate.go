@@ -81,6 +81,9 @@ var migrations = [][]string{
 			FOREIGN KEY (account) REFERENCES cards (id)
 		)`,
 	},
+	{ // 9: what each card's statements pay on their due date (SPEC M24)
+		`ALTER TABLE cards ADD COLUMN autopay VARCHAR(8) NOT NULL DEFAULT 'off' CHECK (autopay IN ('off', 'min', 'full'))`,
+	},
 }
 
 // mysqlDupColumn is ADD COLUMN on a column that exists: MySQL has no

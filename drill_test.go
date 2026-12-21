@@ -219,6 +219,38 @@ func TestDrills(t *testing.T) {
 		d.replay(d.c.GetWorkflow(ctx, id, d.previousRun(id, cur.GetRunID())))
 	})
 
+	t.Run("autopay", func(t *testing.T) {
+		d := newDrill(t, c, "autopay", nil)
+		ctx := context.Background()
+		switch cfg := d.acts.Config.(type) {
+		case StaticConfig:
+			cfg.Autopays = map[string]string{d.card: AutopayFull}
+			d.acts.Config = cfg
+		case *MySQLLedger:
+			if err := cfg.SetAutopay(ctx, d.card, AutopayFull); err != nil {
+				t.Fatal(err)
+			}
+		}
+		d.startWorker()
+		if err := d.l.Post(ctx, d.card+":seed", Entry{postedAccount(d.card), 50_000}, Entry{openToBuyAccount(d.card), -50_000}); err != nil {
+			t.Fatal(err)
+		}
+		id := StatementWorkflowID(d.card)
+		if _, err := d.c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: id, TaskQueue: TaskQueue}, StatementWorkflow,
+			StatementTerms{CardID: d.card, Cycle: time.Second, Grace: 400 * time.Millisecond, Day: 100 * time.Millisecond}, Statement{}); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = d.c.TerminateWorkflow(ctx, id, "", "drill done") })
+
+		// Statement 1 pays itself in full on its due day: no fee, no interest.
+		if got := d.waitStatement(id, 2); got != (Statement{N: 2}) {
+			t.Errorf("statement 2 = %+v, want nothing owed", got)
+		}
+		d.expectBalances(0, 0, 0)
+		cur := d.c.GetWorkflow(ctx, id, "")
+		d.replay(d.c.GetWorkflow(ctx, id, d.previousRun(id, cur.GetRunID())))
+	})
+
 	t.Run("card lifecycle", func(t *testing.T) {
 		dsn := os.Getenv("CAS_MYSQL_DSN")
 		if dsn == "" {

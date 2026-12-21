@@ -8,6 +8,7 @@
 //	card-auth-saga                                run the worker
 //	card-auth-saga set-limit <card> <cents>       create or update a card, and start its statements (MySQL)
 //	card-auth-saga set-apr <card> <basis-points>  set a card's APR, from its next statement (MySQL)
+//	card-auth-saga set-autopay <card> off|min|full   pay each statement's minimum or balance on its due date (MySQL)
 //	card-auth-saga set-rate <merchant> <points>   set a partner's points per $1 (MySQL)
 //	card-auth-saga freeze|unfreeze|close <card>   decline new auths; closing is final (MySQL)
 //	card-auth-saga replace <card> <new-number>    a new number on the same account; the old one declines (MySQL)
@@ -153,7 +154,7 @@ func run(ctx context.Context, args []string, env func(string) string) error {
 	return w.Run(stopped) // until ctx is cancelled: SIGINT or SIGTERM in main
 }
 
-var errUsage = errors.New("usage: card-auth-saga [set-limit <card> <cents> | set-apr <card> <basis-points> | set-rate <merchant> <points-per-dollar> | freeze|unfreeze|close <card> | replace <card> <new-number> | block|unblock <card> <merchant> | authorize <auth-id> <card> <merchant> <cents> | subscribe <id> <card> <merchant> <cents> | unsubscribe <id> | subscriptions <card> | clear <file-id> <records.csv> | audit]")
+var errUsage = errors.New("usage: card-auth-saga [set-limit <card> <cents> | set-apr <card> <basis-points> | set-autopay <card> off|min|full | set-rate <merchant> <points-per-dollar> | freeze|unfreeze|close <card> | replace <card> <new-number> | block|unblock <card> <merchant> | authorize <auth-id> <card> <merchant> <cents> | subscribe <id> <card> <merchant> <cents> | unsubscribe <id> | subscriptions <card> | clear <file-id> <records.csv> | audit]")
 
 // adminCmd applies a parsed admin command. Temporal options reach set-limit,
 // which also starts the card's statements.
@@ -173,7 +174,7 @@ func admin(args []string) (adminCmd, error) {
 			return l.SetCardStatus(ctx, account, status)
 		}), nil
 	}
-	if len(args) != 3 || args[1] == "" || args[2] == "" || !slices.Contains([]string{"set-limit", "set-apr", "set-rate", "replace", "block", "unblock"}, args[0]) {
+	if len(args) != 3 || args[1] == "" || args[2] == "" || !slices.Contains([]string{"set-limit", "set-apr", "set-autopay", "set-rate", "replace", "block", "unblock"}, args[0]) {
 		return nil, errUsage
 	}
 	id := args[1]
@@ -197,6 +198,10 @@ func admin(args []string) (adminCmd, error) {
 	case "block", "unblock": // the merchant isn't a card ID
 		return onAccount(id, func(ctx context.Context, l *MySQLLedger, _ client.Options, account string) error {
 			return l.SetMerchantBlocked(ctx, account, args[2], args[0] == "block")
+		}), nil
+	case "set-autopay": // anything but off, min or full fails the column's CHECK
+		return onAccount(id, func(ctx context.Context, l *MySQLLedger, _ client.Options, account string) error {
+			return l.SetAutopay(ctx, account, args[2])
 		}), nil
 	}
 	n, err := strconv.ParseInt(args[2], 10, 64)

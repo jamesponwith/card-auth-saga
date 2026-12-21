@@ -192,6 +192,26 @@ func (l *MySQLLedger) APR(ctx context.Context, card string) (int64, bool, error)
 	return l.lookup(ctx, `SELECT apr_bps FROM cards WHERE id = ?`, card)
 }
 
+// Autopay is the card's autopay setting; an unknown card has none.
+func (l *MySQLLedger) Autopay(ctx context.Context, card string) (string, error) {
+	mode := AutopayOff
+	err := l.db.QueryRowContext(ctx, `SELECT autopay FROM cards WHERE id = ?`, card).Scan(&mode)
+	if errors.Is(err, sql.ErrNoRows) {
+		return AutopayOff, nil
+	}
+	return mode, err
+}
+
+// SetAutopay changes an existing card's autopay setting. Anything but off,
+// min or full fails the column's CHECK constraint.
+func (l *MySQLLedger) SetAutopay(ctx context.Context, card, mode string) error {
+	res, err := l.db.ExecContext(ctx, `UPDATE cards SET autopay = ? WHERE id = ?`, mode, card)
+	if err != nil {
+		return err
+	}
+	return l.mustExist(ctx, res, card)
+}
+
 func (l *MySQLLedger) lookup(ctx context.Context, query, key string) (int64, bool, error) {
 	var v int64
 	err := l.db.QueryRowContext(ctx, query, key).Scan(&v)
@@ -378,6 +398,12 @@ func (l *MySQLLedger) SetAPR(ctx context.Context, card string, bps int64) error 
 	if err != nil {
 		return err
 	}
+	return l.mustExist(ctx, res, card)
+}
+
+// mustExist turns an UPDATE of a card that matched no row into an error. A
+// row that already held the value matches but isn't affected, so it asks.
+func (l *MySQLLedger) mustExist(ctx context.Context, res sql.Result, card string) error {
 	if n, err := res.RowsAffected(); err == nil && n == 0 {
 		var exists int
 		if err := l.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM cards WHERE id = ?`, card).Scan(&exists); err != nil {
