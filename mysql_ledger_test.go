@@ -443,9 +443,9 @@ func TestReplaceCard(t *testing.T) {
 		{"card-8", "card-8", false}, // never created: its own account, unknown to CreditLimit
 		{"unknown", "unknown", false},
 	} {
-		account, replaced, err := l.CardAccount(ctx, tt.number)
-		if err != nil || account != tt.account || replaced != tt.replaced {
-			t.Errorf("CardAccount(%s) = %q, %v, %v; want %q, %v", tt.number, account, replaced, err, tt.account, tt.replaced)
+		got, err := l.CardAccount(ctx, tt.number)
+		if err != nil || got != (CardNumber{Account: tt.account, Replaced: tt.replaced}) {
+			t.Errorf("CardAccount(%s) = %+v, %v; want %q, replaced %v", tt.number, got, err, tt.account, tt.replaced)
 		}
 	}
 	for number, want := range map[string]string{"card-1": "card-3", "card-2": "card-3", "card-3": "card-3", "card-5": "card-5", "unknown": "unknown"} {
@@ -459,6 +459,86 @@ func TestReplaceCard(t *testing.T) {
 	}
 	if limit, _, _ := l.CreditLimit(ctx, "card-1"); limit != 100_000 {
 		t.Errorf("card-1 limit = %d after the refused set-limit, want 100000", limit)
+	}
+}
+
+// Authorized users: their own numbers on the account, each replaced along its
+// own chain, removable only while live (SPEC M27).
+func TestAuthorizedUsers(t *testing.T) {
+	l := open(t, freshDB(t))
+	ctx := context.Background()
+	for _, c := range []string{"card-1", "card-7"} {
+		if err := l.SetCreditLimit(ctx, c, 100_000); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := l.SetCardStatus(ctx, "card-7", CardClosed); err != nil {
+		t.Fatal(err)
+	}
+	steps := []struct {
+		name    string
+		do      func() error
+		wantErr string // substring; empty for success
+	}{
+		{"add a user", func() error { return l.AddUser(ctx, "card-1", "u1") }, ""},
+		{"add one through a user's number", func() error { return l.AddUser(ctx, "u1", "u2") }, ""},
+		{"a number in use", func() error { return l.AddUser(ctx, "card-1", "u1") }, "in use"},
+		{"another card's number", func() error { return l.AddUser(ctx, "card-1", "card-7") }, "in use"},
+		{"a closed card", func() error { return l.AddUser(ctx, "card-7", "u9") }, "closed"},
+		{"an unknown card", func() error { return l.AddUser(ctx, "nope", "u9") }, "no card"},
+		{"replace a user's card", func() error { return l.ReplaceCard(ctx, "u1", "u1b") }, ""},
+		{"replace the primary", func() error { return l.ReplaceCard(ctx, "card-1", "card-2") }, ""},
+		{"remove a user", func() error { return l.RemoveUser(ctx, "u1b") }, ""},
+		{"remove them again", func() error { return l.RemoveUser(ctx, "u1b") }, "isn't a live"},
+		{"remove a replaced user number", func() error { return l.RemoveUser(ctx, "u1") }, "isn't a live"},
+		{"remove the primary", func() error { return l.RemoveUser(ctx, "card-2") }, "isn't a live"},
+		{"remove an unknown number", func() error { return l.RemoveUser(ctx, "nope") }, "isn't a live"},
+		{"replace a removed number", func() error { return l.ReplaceCard(ctx, "u1b", "u1c") }, "removed"},
+		{"add a user through a removed number", func() error { return l.AddUser(ctx, "u1b", "u3") }, "removed"},
+	}
+	for _, st := range steps {
+		if err := st.do(); (err == nil) != (st.wantErr == "") || err != nil && !strings.Contains(err.Error(), st.wantErr) {
+			t.Errorf("%s: %v, want error containing %q", st.name, err, st.wantErr)
+		}
+	}
+	for number, want := range map[string]CardNumber{
+		"u1": {Account: "card-1", Replaced: true}, "u1b": {Account: "card-1", Removed: true},
+		"u2": {Account: "card-1"}, "card-2": {Account: "card-1"},
+	} {
+		if got, err := l.CardAccount(ctx, number); err != nil || got != want {
+			t.Errorf("CardAccount(%s) = %+v, %v; want %+v", number, got, err, want)
+		}
+	}
+	// Each card follows its own chain: the primary's replacement left the users alone.
+	for number, want := range map[string]string{"card-1": "card-2", "u1": "u1b", "u1b": "u1b", "u2": "u2"} {
+		if got, err := l.CurrentNumber(ctx, number); err != nil || got != want {
+			t.Errorf("CurrentNumber(%s) = %q, %v; want %q", number, got, err, want)
+		}
+	}
+	want := []CardNumberRow{{"card-1", "card-2", false, false}, {"card-2", "", false, false},
+		{"u1", "u1b", true, false}, {"u1b", "", true, true}, {"u2", "", true, false}}
+	if got, err := l.Numbers(ctx, "card-1"); err != nil || !slices.Equal(got, want) {
+		t.Errorf("Numbers = %+v, %v; want %+v", got, err, want)
+	}
+}
+
+// Before migration 11 an account had one live number, so each replaced number's
+// successor is that number: the chain backfills to it.
+func TestMigrateBackfillsSuccessors(t *testing.T) {
+	dsn := freshDB(t)
+	before := []string{`CREATE TABLE schema_migrations (version INT PRIMARY KEY, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)`}
+	for v, stmts := range migrations[:10] {
+		before = append(before, stmts...)
+		before = append(before, fmt.Sprintf(`INSERT INTO schema_migrations (version) VALUES (%d)`, v+1))
+	}
+	before = append(before, `INSERT INTO cards (id, credit_limit) VALUES ('a', 100), ('b', 100)`,
+		`INSERT INTO card_numbers (number, account, replaced_at) VALUES ('a', 'a', NOW(6)), ('a2', 'a', NOW(6)), ('a3', 'a', NULL), ('b', 'b', NULL)`)
+	exec(t, dsn, before...)
+	l := open(t, dsn)
+	for number, want := range map[string]string{"a": "a3", "a2": "a3", "a3": "a3", "b": "b"} {
+		if got, err := l.CurrentNumber(context.Background(), number); err != nil || got != want {
+			t.Errorf("CurrentNumber(%s) = %q, %v; want %q", number, got, err, want)
+		}
 	}
 }
 

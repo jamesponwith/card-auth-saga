@@ -842,6 +842,53 @@ func TestDrills(t *testing.T) {
 		}
 	})
 
+	t.Run("authorized users", func(t *testing.T) {
+		dsn := os.Getenv("CAS_MYSQL_DSN")
+		if dsn == "" {
+			t.Skip("card numbers live in MySQL; set CAS_MYSQL_DSN")
+		}
+		d := newDrill(t, c, "users", nil)
+		d.acts.Temporal = c
+		d.startWorker()
+		ctx := context.Background()
+		admin := adminCLI(t, dsn, srv.FrontendHostPort())
+		user := d.card + "-u"
+		admin("add-user", d.card, user)
+		sub := user + "-tunes"
+		if _, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: SubscriptionWorkflowID(sub), TaskQueue: TaskQueue}, SubscriptionWorkflow,
+			SubscriptionTerms{ID: sub, CardID: user, Merchant: "tunes", Amount: 500, Cycle: 2 * time.Second}, Subscription{}); err != nil {
+			t.Fatal(err)
+		}
+		d.waitSub(sub, func(s Subscription) bool { return s.Charged == 500 })
+
+		// The user loses their card, then the primary does: each is replaced on its own.
+		admin("replace", user, user+"b")
+		admin("replace", d.card, d.card+"-new")
+		d.waitSub(sub, func(s Subscription) bool { return s.Charged == 1_000 })
+		want := fmt.Sprintf("%[1]s\tprimary\treplaced by %[1]s-new\n%[1]s-new\tprimary\tlive\n%[2]s\tuser\treplaced by %[2]sb\n%[2]sb\tuser\tlive\n", d.card, user)
+		if got := admin("numbers", d.card+"-new"); got != want {
+			t.Errorf("numbers =\n%s\nwant\n%s", got, want)
+		}
+
+		// Removing the user stops their card, and the subscription that follows
+		// it, but not the primary's.
+		admin("remove-user", user+"b")
+		var res Subscription
+		if err := c.GetWorkflow(ctx, SubscriptionWorkflowID(sub), "").Get(ctx, &res); err != nil || res.Status != SubEnded || res.LastReason != DeclineRemoved {
+			t.Errorf("after remove-user: %+v, %v; want ended, Removed (the account updater followed the user's own chain)", res, err)
+		}
+		if dec, err := authorizeWithin(ctx, c, user+"-a1", AuthRequest{CardID: user + "b", Merchant: "shop", Amount: 1_000}, DecisionDeadline); err != nil || dec.Reason != DeclineRemoved {
+			t.Errorf("auth on the removed user's card = %+v, %v; want declined Removed", dec, err)
+		}
+		if dec, err := authorizeWithin(ctx, c, d.card+"-a2", AuthRequest{CardID: d.card + "-new", Merchant: "shop", Amount: 1_000}, DecisionDeadline); err != nil || !dec.Approved {
+			t.Errorf("auth on the primary's new card = %+v, %v; want approved", dec, err)
+		}
+		_ = reverseAuth(ctx, c, d.card+"-a2", AuthRequest{}) // leave no hold for the audit drills
+		if got := balance(t, d.l, postedAccount(d.card)); got != 1_000 {
+			t.Errorf("posted = %d, want the user's two charges on the account", got)
+		}
+	})
+
 	t.Run("subscription controls", func(t *testing.T) {
 		dsn := os.Getenv("CAS_MYSQL_DSN")
 		if dsn == "" {
@@ -851,24 +898,7 @@ func TestDrills(t *testing.T) {
 		d.acts.Temporal = c
 		d.startWorker()
 		ctx := context.Background()
-		env := envOf(map[string]string{"CAS_MYSQL_DSN": dsn, "TEMPORAL_ADDRESS": srv.FrontendHostPort()})
-		admin := func(args ...string) string {
-			t.Helper()
-			r, w, err := os.Pipe()
-			if err != nil {
-				t.Fatal(err)
-			}
-			stdout := os.Stdout
-			os.Stdout = w
-			err = run(ctx, args, env)
-			os.Stdout = stdout
-			_ = w.Close()
-			out, _ := io.ReadAll(r)
-			if err != nil {
-				t.Fatalf("%v: %v", args, err)
-			}
-			return string(out)
-		}
+		admin := adminCLI(t, dsn, srv.FrontendHostPort())
 		// Listing: by account, whichever number each was signed up on.
 		admin("replace", d.card, d.card+"-new")
 		music, video := d.card+"-music", d.card+"-video"
@@ -1058,6 +1088,29 @@ type drill struct {
 	acts     *Activities
 	card     string
 	merchant string
+}
+
+// adminCLI runs CLI commands as main does, against the drill's MySQL and
+// Temporal, and returns what each printed. A failing command fails the test.
+func adminCLI(t *testing.T, dsn, temporalAddr string) func(args ...string) string {
+	env := envOf(map[string]string{"CAS_MYSQL_DSN": dsn, "TEMPORAL_ADDRESS": temporalAddr})
+	return func(args ...string) string {
+		t.Helper()
+		r, w, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		stdout := os.Stdout
+		os.Stdout = w
+		err = run(context.Background(), args, env)
+		os.Stdout = stdout
+		_ = w.Close()
+		out, _ := io.ReadAll(r)
+		if err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+		return string(out)
+	}
 }
 
 func newDrill(t *testing.T, c client.Client, name string, wrap *slowFirstLedger) *drill {

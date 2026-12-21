@@ -93,6 +93,7 @@ history:
 | Points redemption | Redeem 2,000 of 3,000 points, then 1,500 of the 1,000 left | A $20 statement credit; the second redemption refused |
 | Clearing | A file of eight presentments: a stranger on an open hold's auth ID, an exact match, a tip over the hold, one after expiry, one never authorized, one past the limit, a resend, a zero. Then the file again, and four records in a new file | Each posts once: $1,490 against a $1,000 limit, 1,490 points; the stranger returned; both resends `duplicate`; a forced post refunds like any auth |
 | Clearing after the last statement | A closed card's statements end; a $50 presentment clears afterwards, and $10 on a card that never had statements | Billing resumes at statement 1; the other card gets no statements |
+| Authorized users (MySQL) | A user added, subscribed on a 2s cycle; the user's card replaced, then the primary's; the user removed | The subscription follows the user's own chain and charges twice; `numbers` lists both chains; on removal the subscription ends (`Removed`), the user's card declines `Removed`, the primary's new card still authorizes |
 | Subscription controls (MySQL) | Subscriptions signed up on the old and new numbers; a merchant blocked mid-subscription, then unblocked | Both listed under the account; the blocked merchant's subscription `ended` (`MerchantBlocked`) at its next charge; its auths decline until unblocked |
 
 M8 changed which activities a capture runs, so it is the first change those recordings had to
@@ -174,6 +175,10 @@ Each safeguard was removed on purpose to confirm a test notices:
 | A card that never had statements gets none | drill: the never-billed card starts billing |
 | Each close keeps its statement once, with close and due dates; history lists oldest first with paid read live | `TestStatementHistoryKept`, `TestLedgerStatements` (memory and MySQL): history not kept, a wrong due date, a retry overwriting, paid not read, newest first |
 | A dispute names a known reason; fraud and duplicate claims cover all that refunds and disputes left | `TestDisputeReasons`: no reason, an unknown one, or a partial fraud or duplicate claim accepted |
+| Replacements form a chain per card; the account updater follows the number's own | `TestCurrentNumber`, `TestAuthorizedUsers`, `TestMigrateBackfillsSuccessors`: one hop only, no successor recorded, no backfill |
+| Only a live authorized user's number can be removed, and it declines `Removed` with no attempt | `TestAuthorizedUsers`, `TestCardReplacement`: the primary or a replaced number removed, a removed number replaced, removal not reported or declining `Replaced` |
+| A user's replacement stays a user's | `TestAuthorizedUsers`: the replacement can't be removed |
+| A removed user's subscription ends | `TestSubscriptionCycle`: it retries as past-due |
 | Autopay pays before the late fee, net of what's been paid, minimum or full | `TestStatementAutopay`: the fee charged, autopay skipped, paid twice, or full paid as min |
 | A cardholder's payment can't take autopay's ID | `TestStatementAutopay`: autopay posts nothing and the fee lands |
 | Every auth tags itself with its card | *auth tags CardID*; audit drill: an orphan reported for a card whose auth is running |

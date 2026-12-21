@@ -18,11 +18,12 @@ type Config interface {
 	// CardStatus is CardActive, CardFrozen or CardClosed; ok is false for an unknown card.
 	CardStatus(ctx context.Context, card string) (status string, ok bool, err error)
 	// CardAccount is the account a card number belongs to, and whether that
-	// number has been replaced (SPEC M18). A number with no record is its own
-	// account, so an unknown number reaches the limit check and declines there.
-	CardAccount(ctx context.Context, number string) (account string, replaced bool, err error)
+	// number has been replaced (SPEC M18) or its user removed (M27). A number
+	// with no record is its own account, so an unknown number reaches the
+	// limit check and declines there.
+	CardAccount(ctx context.Context, number string) (CardNumber, error)
 	// CurrentNumber is the number its card carries now: the number itself, or
-	// the one that replaced it (SPEC M19's account updater).
+	// the end of its chain of replacements (SPEC M19's account updater, M27).
 	CurrentNumber(ctx context.Context, number string) (string, error)
 	// MerchantBlocked reports whether the card's account has blocked the merchant (SPEC M22).
 	MerchantBlocked(ctx context.Context, account, merchant string) (bool, error)
@@ -51,8 +52,9 @@ type StaticConfig struct {
 	Rates    map[string]int64   // merchant → points per $1
 	APRs     map[string]int64   // card → APR, basis points
 	Statuses map[string]string  // card → status; missing is active
-	Numbers  map[string]string  // replacement number → account; missing is its own account
-	Replaced map[string]bool    // numbers that have been replaced
+	Numbers  map[string]string  // replacement or user number → account; missing is its own account
+	Next     map[string]string  // replaced number → the number that replaced it
+	Removed  map[string]bool    // authorized users' numbers that were removed
 	Blocked  map[[2]string]bool // {account, merchant} pairs the cardholder blocked
 	Autopays map[string]string  // card → autopay setting; missing is off
 }
@@ -65,18 +67,15 @@ func (c StaticConfig) MerchantBlocked(_ context.Context, account, merchant strin
 	return c.Blocked[[2]string{account, merchant}], nil
 }
 
-func (c StaticConfig) CardAccount(_ context.Context, number string) (string, bool, error) {
-	return cmp.Or(c.Numbers[number], number), c.Replaced[number], nil
+func (c StaticConfig) CardAccount(_ context.Context, number string) (CardNumber, error) {
+	return CardNumber{Account: cmp.Or(c.Numbers[number], number), Replaced: c.Next[number] != "", Removed: c.Removed[number]}, nil
 }
 
 func (c StaticConfig) CurrentNumber(_ context.Context, number string) (string, error) {
-	account := cmp.Or(c.Numbers[number], number)
-	for n, a := range c.Numbers {
-		if a == account && !c.Replaced[n] {
-			return n, nil
-		}
+	for c.Next[number] != "" {
+		number = c.Next[number]
 	}
-	return number, nil // never replaced
+	return number, nil
 }
 
 func (c StaticConfig) CreditLimit(_ context.Context, card string) (int64, bool, error) {

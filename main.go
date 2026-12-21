@@ -12,6 +12,9 @@
 //	card-auth-saga set-rate <merchant> <points>   set a partner's points per $1 (MySQL)
 //	card-auth-saga freeze|unfreeze|close <card>   decline new auths; closing is final (MySQL)
 //	card-auth-saga replace <card> <new-number>    a new number on the same account; the old one declines (MySQL)
+//	card-auth-saga add-user <card> <user-number>  an authorized user's own number on the account (MySQL)
+//	card-auth-saga remove-user <user-number>      the user's number declines Removed from now on (MySQL)
+//	card-auth-saga numbers <card>                 list the account's numbers: primary or user, live, replaced or removed (MySQL)
 //	card-auth-saga block|unblock <card> <merchant>   decline the merchant's new auths, ending its subscriptions (MySQL)
 //	card-auth-saga audit                          run the ledger audit now; exits non-zero on findings
 //	card-auth-saga authorize <auth-id> <card> <merchant> <cents>   play the network: decide in 2s, or reverse
@@ -96,7 +99,7 @@ func run(ctx context.Context, args []string, env func(string) string) error {
 			if err := cmd(ctx, l, temporalOptions); err != nil {
 				return err
 			}
-			if args[0] != "subscriptions" && args[0] != "statements" { // a listing is its own answer
+			if !slices.Contains([]string{"subscriptions", "statements", "numbers"}, args[0]) { // a listing is its own answer
 				fmt.Println("ok:", strings.Join(args, " ")) // a silent success reads as nothing happened
 			}
 			return nil
@@ -155,7 +158,7 @@ func run(ctx context.Context, args []string, env func(string) string) error {
 	return w.Run(stopped) // until ctx is cancelled: SIGINT or SIGTERM in main
 }
 
-var errUsage = errors.New("usage: card-auth-saga [set-limit <card> <cents> | set-apr <card> <basis-points> | set-autopay <card> off|min|full | set-rate <merchant> <points-per-dollar> | freeze|unfreeze|close <card> | replace <card> <new-number> | block|unblock <card> <merchant> | authorize <auth-id> <card> <merchant> <cents> | subscribe <id> <card> <merchant> <cents> | unsubscribe <id> | subscriptions <card> | statements <card> | clear <file-id> <records.csv> | audit]")
+var errUsage = errors.New("usage: card-auth-saga [set-limit <card> <cents> | set-apr <card> <basis-points> | set-autopay <card> off|min|full | set-rate <merchant> <points-per-dollar> | freeze|unfreeze|close <card> | replace <card> <new-number> | add-user <card> <user-number> | remove-user <user-number> | numbers <card> | block|unblock <card> <merchant> | authorize <auth-id> <card> <merchant> <cents> | subscribe <id> <card> <merchant> <cents> | unsubscribe <id> | subscriptions <card> | statements <card> | clear <file-id> <records.csv> | audit]")
 
 // adminCmd applies a parsed admin command. Temporal options reach set-limit,
 // which also starts the card's statements.
@@ -167,6 +170,14 @@ type adminCmd func(context.Context, *MySQLLedger, client.Options) error
 func admin(args []string) (adminCmd, error) {
 	if args[0] == "subscriptions" && len(args) == 2 && args[1] != "" {
 		return onAccount(args[1], listSubscriptions), nil
+	}
+	if args[0] == "numbers" && len(args) == 2 && args[1] != "" {
+		return onAccount(args[1], func(ctx context.Context, l *MySQLLedger, _ client.Options, account string) error {
+			return printNumbers(ctx, l, account)
+		}), nil
+	}
+	if args[0] == "remove-user" && len(args) == 2 && args[1] != "" {
+		return func(ctx context.Context, l *MySQLLedger, _ client.Options) error { return l.RemoveUser(ctx, args[1]) }, nil
 	}
 	if args[0] == "statements" && len(args) == 2 && args[1] != "" {
 		return onAccount(args[1], func(ctx context.Context, l *MySQLLedger, _ client.Options, account string) error {
@@ -180,7 +191,7 @@ func admin(args []string) (adminCmd, error) {
 			return l.SetCardStatus(ctx, account, status)
 		}), nil
 	}
-	if len(args) != 3 || args[1] == "" || args[2] == "" || !slices.Contains([]string{"set-limit", "set-apr", "set-autopay", "set-rate", "replace", "block", "unblock"}, args[0]) {
+	if len(args) != 3 || args[1] == "" || args[2] == "" || !slices.Contains([]string{"set-limit", "set-apr", "set-autopay", "set-rate", "replace", "add-user", "block", "unblock"}, args[0]) {
 		return nil, errUsage
 	}
 	id := args[1]
@@ -188,7 +199,7 @@ func admin(args []string) (adminCmd, error) {
 	switch args[0] {
 	case "set-rate": // merchants aren't card IDs
 		cardIDs = nil
-	case "replace":
+	case "replace", "add-user":
 		cardIDs = args[1:]
 	}
 	for _, c := range cardIDs {
@@ -200,6 +211,10 @@ func admin(args []string) (adminCmd, error) {
 	case "replace":
 		return func(ctx context.Context, l *MySQLLedger, _ client.Options) error {
 			return l.ReplaceCard(ctx, id, args[2])
+		}, nil
+	case "add-user":
+		return func(ctx context.Context, l *MySQLLedger, _ client.Options) error {
+			return l.AddUser(ctx, id, args[2])
 		}, nil
 	case "block", "unblock": // the merchant isn't a card ID
 		return onAccount(id, func(ctx context.Context, l *MySQLLedger, _ client.Options, account string) error {
@@ -245,7 +260,8 @@ func checkCardID(cmd, id string) error {
 // own account, so set-limit can create it.
 func onAccount(number string, f func(context.Context, *MySQLLedger, client.Options, string) error) adminCmd {
 	return func(ctx context.Context, l *MySQLLedger, opts client.Options) error {
-		account, _, err := l.CardAccount(ctx, number)
+		resolved, err := l.CardAccount(ctx, number)
+		account := resolved.Account
 		if err != nil {
 			return err
 		}
@@ -393,6 +409,28 @@ func printStatements(ctx context.Context, l Ledger, card string) error {
 	for _, r := range rs {
 		fmt.Printf("s%d\tclosed %s\tdue %s\tbalance %s\tminimum %s\tfees %s\tinterest %s\tpaid %s\n", r.N, day(r.ClosedAt), day(r.DueAt),
 			dollars(r.Balance), dollars(r.MinDue), dollars(r.Fees), dollars(r.Interest), dollars(r.Paid))
+	}
+	return nil
+}
+
+// printNumbers lists the account's numbers and what became of each.
+func printNumbers(ctx context.Context, l *MySQLLedger, account string) error {
+	rows, err := l.Numbers(ctx, account)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		role, state := "primary", "live"
+		if r.User {
+			role = "user"
+		}
+		switch {
+		case r.Removed:
+			state = "removed"
+		case r.ReplacedBy != "":
+			state = "replaced by " + r.ReplacedBy
+		}
+		fmt.Printf("%s\t%s\t%s\n", r.Number, role, state)
 	}
 	return nil
 }

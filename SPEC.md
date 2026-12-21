@@ -457,6 +457,31 @@ Every new dispute names its reason (`Dispute.Reason`), as a network's dispute do
 - Only the update's validator checks the reason. The handler runs again on replay, and disputes opened
   before reasons have none, so it doesn't check, and the dispute golden history replays unchanged.
 
+## Authorized users (M27)
+
+A cardholder can give someone else a card on their account (ADR 0013):
+`go run . add-user <card> <user-number>` and `go run . remove-user <user-number>`.
+
+- **Same account.** A user's number authorizes on the account like any of its numbers (M18): one
+  limit, balance, statement, points, velocity count and status. Freezing or closing the card covers
+  every user. There's no per-user limit.
+- **Replacement is a chain.** Migration 11 adds `replaced_by`, `authorized_user` and `removed_at` to
+  `card_numbers`, and backfills each replaced number's successor from its account's one live number.
+  `replace` records the successor and passes the user flag on, so a user's lost card is replaced on
+  its own, and the primary's replacement leaves users alone.
+- **Account updater.** `CurrentNumber` follows the chain from the number a subscription signed up on,
+  so a user's subscription follows the user's card, not the primary's.
+- **Removing a user** stamps `removed_at`. The number declines with `Reason: Removed`, records no
+  attempt (as `Replaced`), and its subscriptions end. Auths already placed still settle on the account,
+  and clearing still forces presentments onto it. Only a user's live number can be removed; the
+  primary is closed with `close`.
+- **Refused:** adding a user to a closed or unknown card, a number already in use, or one that breaks
+  card-ID rules; removing a number that isn't a live user; replacing a removed number.
+- `go run . numbers <card>` lists the account's numbers: primary or user, and live, replaced (by what)
+  or removed.
+- Runs started earlier replay unchanged: `ResolveCard`'s recorded results have no `Removed`, so they
+  take the same branches.
+
 ## Non-goals
 
 - Real card networks (ISO 8583), PCI scope, or real money.
@@ -492,6 +517,7 @@ Every new dispute names its reason (`Dispute.Reason`), as a network's dispute do
 - **M24**: Autopay: a statement pays its minimum or full balance on the due date.
 - **M25**: Statement history: every closed statement kept and listed, with what it has been paid.
 - **M26**: Dispute reasons: every dispute names one; fraud and duplicate claims cover the whole charge.
+- **M27**: Authorized users: more live numbers on one account, each with its own replacement chain (ADR 0013).
 
 ## Success criteria
 

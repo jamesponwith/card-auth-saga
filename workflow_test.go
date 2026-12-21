@@ -404,8 +404,8 @@ func (brokenConfig) APR(context.Context, string) (int64, bool, error) {
 func (brokenConfig) CardStatus(context.Context, string) (string, bool, error) {
 	return "", false, errors.New("config store down")
 }
-func (brokenConfig) CardAccount(context.Context, string) (string, bool, error) {
-	return "", false, errors.New("config store down")
+func (brokenConfig) CardAccount(context.Context, string) (CardNumber, error) {
+	return CardNumber{}, errors.New("config store down")
 }
 func (brokenConfig) CurrentNumber(context.Context, string) (string, error) {
 	return "", errors.New("config store down")
@@ -525,6 +525,9 @@ func TestCardReplacement(t *testing.T) {
 		{"new number authorizes on the account", "card-9", 0, "card-1", []step{upd(capture(hr, 40_000), "ok")},
 			AuthResult{Status: StatusCaptured, Captured: 40_000, Points: 400}},
 		{"replaced number declines", "card-1", 0, "card-1", nil, AuthResult{Status: StatusDeclined, Reason: DeclineReplaced}},
+		{"removed user's number declines (M27)", "u1", 0, "card-1", nil, AuthResult{Status: StatusDeclined, Reason: DeclineRemoved}},
+		{"live user's number authorizes on the account (M27)", "u2", 0, "card-1", []step{upd(capture(hr, 40_000), "ok")},
+			AuthResult{Status: StatusCaptured, Captured: 40_000, Points: 400}},
 		{"unknown number declines as unknown", "card-x", 0, "card-x", nil, AuthResult{Status: StatusDeclined, Reason: DeclineUnknownCard}},
 		{"auth placed before the replacement still settles", "card-1", hr / 2, "card-1", []step{upd(capture(hr, 40_000), "ok")},
 			AuthResult{Status: StatusCaptured, Captured: 40_000, Points: 400}},
@@ -534,8 +537,9 @@ func TestCardReplacement(t *testing.T) {
 			var s testsuite.WorkflowTestSuite
 			env := s.NewTestWorkflowEnvironment()
 			cfg := card1()
-			cfg.Numbers, cfg.Replaced = map[string]string{}, map[string]bool{}
-			replace := func() { cfg.Numbers["card-9"], cfg.Replaced["card-1"] = "card-1", true }
+			cfg.Numbers, cfg.Next = map[string]string{"u1": "card-1", "u2": "card-1"}, map[string]string{}
+			cfg.Removed = map[string]bool{"u1": true}
+			replace := func() { cfg.Numbers["card-9"], cfg.Next["card-1"] = "card-1", "card-9" }
 			if tt.replaceAt == 0 {
 				replace()
 			} else {
@@ -567,7 +571,7 @@ func TestCardReplacement(t *testing.T) {
 				t.Errorf("card-1 posted = %d, want %d: a replacement number posts to its account", p, tt.want.Captured)
 			}
 			// The decline recorded no attempt, so a thief on the old number spends none of the new one's velocity.
-			if tt.want.Reason == DeclineReplaced {
+			if tt.want.Reason == DeclineReplaced || tt.want.Reason == DeclineRemoved {
 				n, err := l.RecordAttempt(context.Background(), "card-1", "probe", time.Now(), VelocityWindow)
 				if err != nil || n != 1 {
 					t.Errorf("attempts on card-1 after the decline = %d (%v), want only the probe's 1", n, err)
