@@ -8,22 +8,22 @@
       "opened": 0
     },
     "final_gate_pass": {
-      "green": 47,
+      "green": 50,
       "measurable": true,
       "note": "state of checks at merge, not the first attempt: /check-runs returns filter=latest, so a failed-then-rerun PR counts as green. Structurally near 1.0 — do not read it as first-pass.",
       "rate": 1,
-      "total": 47
+      "total": 50
     },
     "review_round_trips": {
       "measurable": false,
       "median": 0,
-      "samples": 47,
+      "samples": 50,
       "why": "review happens locally (ADR 0002/0013); GitHub review events do not exist in this workflow"
     },
     "rework_commits_after_open": {
       "measurable": false,
       "median": 0,
-      "samples": 47,
+      "samples": 50,
       "why": "squash-merge workflow: commit dates precede PR creation, so this is structurally 0"
     }
   },
@@ -42,7 +42,7 @@
     "source": "deployments",
     "total": 4
   },
-  "generated_at": "2026-12-14T23:35:18Z",
+  "generated_at": "2026-12-21T13:36:40Z",
   "lead_time_hours": {
     "median": 20.14666666666667,
     "samples": 3
