@@ -290,8 +290,8 @@ Every 24 hours a Temporal Schedule (`ledger-audit`, created by the worker on boo
 (SPEC.md, M15). It checks each card's money nets to zero, that holds are never negative and points
 never clawed back past what was earned,
 that payment memos and points net to zero, and that the whole ledger sums to zero. It also checks that
-no auth or statement run is stuck, that no workflow failed since the last audit, and that no card
-holds money with no auth running on it. Findings are the
+no auth or statement run is stuck, that no workflow failed since the last audit, that no card
+holds money with no auth running on it, and that no card has a balance with no statement running. Findings are the
 workflow's result, and `/healthz` reports `degraded: audit: …` while the latest one has any:
 
 ```sh

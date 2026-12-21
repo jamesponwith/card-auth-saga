@@ -427,9 +427,9 @@ func TestDrills(t *testing.T) {
 		}
 
 		// Orphaned holds: money held on a card with no auth running on it.
-		oldRecheck := orphanRecheck
-		orphanRecheck = 100 * time.Millisecond
-		t.Cleanup(func() { orphanRecheck = oldRecheck })
+		oldRecheck := auditRecheck
+		auditRecheck = 100 * time.Millisecond
+		t.Cleanup(func() { auditRecheck = oldRecheck })
 		orphan := d.card + "-orphan"
 		if err := d.l.Post(ctx, orphan+":stray-hold", Entry{holdsAccount(orphan), 700}, Entry{openToBuyAccount(orphan), -700}); err != nil {
 			t.Fatal(err)
@@ -441,6 +441,33 @@ func TestDrills(t *testing.T) {
 		if !has(orphans, CheckOrphanedHold, orphan) || has(orphans, CheckOrphanedHold, d.card) {
 			t.Errorf("orphaned holds = %v, want %s and not %s (its auth is running)", orphans, orphan, d.card)
 		}
+		// Unbilled: a posted balance, owed either way, with no statement running.
+		billed, credit, paidOff := d.card+"-billed", d.card+"-credit", d.card+"-paid-off"
+		for card, amounts := range map[string][]int64{billed: {500}, credit: {-500}, paidOff: {500, -500}} {
+			for i, n := range amounts {
+				if err := d.l.Post(ctx, fmt.Sprintf("%s:seed-%d", card, i), Entry{postedAccount(card), n}, Entry{openToBuyAccount(card), -n}); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		if _, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: StatementWorkflowID(billed), TaskQueue: TaskQueue},
+			StatementWorkflow, StatementTerms{CardID: billed}, Statement{}); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = c.TerminateWorkflow(context.Background(), StatementWorkflowID(billed), "", "drill done") })
+		for n := int64(0); n == 0; time.Sleep(100 * time.Millisecond) { // visible, so the check can see it
+			if n, err = d.acts.countWorkflows(ctx, "WorkflowId = '"+StatementWorkflowID(billed)+"' AND ExecutionStatus = 'Running'"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		unbilled, err := d.acts.unbilledCards(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !has(unbilled, CheckUnbilled, credit) || has(unbilled, CheckUnbilled, billed) || has(unbilled, CheckUnbilled, paidOff) {
+			t.Errorf("unbilled = %v, want %s and not %s (billed) or %s (owes nothing)", unbilled, credit, billed, paidOff)
+		}
+
 		// A closed card's statements wait for its last running auth.
 		closed := &Activities{Ledger: NewMemLedger(), Config: StaticConfig{Statuses: map[string]string{d.card: CardClosed}}, Temporal: c}
 		if done, err := closed.CardDone(ctx, d.card); err != nil || done {
@@ -464,10 +491,10 @@ func TestDrills(t *testing.T) {
 		}
 		_ = c.TerminateWorkflow(ctx, untagged.GetID(), "", "drill done")
 
-		// The audit command reports the failure and exits non-zero.
+		// The audit command reports the failure and the unbilled card, and exits non-zero.
 		env := envOf(map[string]string{"TEMPORAL_ADDRESS": srv.FrontendHostPort()})
-		if err := run(ctx, []string{"audit"}, env); err == nil || !strings.Contains(err.Error(), bad.GetID()) {
-			t.Errorf("audit command = %v, want the failed workflow named", err)
+		if err := run(ctx, []string{"audit"}, env); err == nil || !strings.Contains(err.Error(), bad.GetID()) || !strings.Contains(err.Error(), CheckUnbilled+" "+credit) {
+			t.Errorf("audit command = %v, want the failed workflow and %s named", err, credit)
 		}
 
 		// The schedule: created once, and its latest run drives /healthz.
