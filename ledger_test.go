@@ -280,3 +280,31 @@ func TestRecordAttemptConcurrent(t *testing.T) {
 		}
 	})
 }
+
+// A closed statement is kept once per card and number, comes back oldest
+// first, and reads what it's been paid from its paid account (SPEC M25).
+func TestLedgerStatements(t *testing.T) {
+	forEachLedger(t, func(t *testing.T, l Ledger, n func(string) string) {
+		ctx := context.Background()
+		card := n("card")
+		at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+		s2 := StatementRecord{Statement{N: 2, Balance: -1_000}, at.AddDate(0, 1, 0), at.AddDate(0, 1, 25)}
+		s1 := StatementRecord{Statement{N: 1, Balance: 50_000, MinDue: 2_500, Fees: 2_500, Interest: 991}, at, at.AddDate(0, 0, 25)}
+		for _, r := range []StatementRecord{s2, s1, {Statement{N: 1, Balance: 7}, at, at}} { // the last is a retry with other figures
+			if err := l.SaveStatement(ctx, card, r); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := l.Post(ctx, n("pay"), Entry{paidAccount(card, 1), 2_500}, Entry{n("payments"), -2_500}); err != nil {
+			t.Fatal(err)
+		}
+		got, err := l.Statements(ctx, card)
+		s1.Paid = 2_500
+		if err != nil || !slices.Equal(got, []StatementRecord{s1, s2}) {
+			t.Errorf("Statements = %+v, %v; want %+v", got, err, []StatementRecord{s1, s2})
+		}
+		if got, err := l.Statements(ctx, n("other")); err != nil || len(got) != 0 {
+			t.Errorf("another card's statements = %v, %v; want none", got, err)
+		}
+	})
+}

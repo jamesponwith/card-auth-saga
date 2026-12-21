@@ -147,6 +147,33 @@ func (l *MySQLLedger) RecordAttempt(ctx context.Context, card, id string, at tim
 	return n, tx.Commit()
 }
 
+func (l *MySQLLedger) SaveStatement(ctx context.Context, card string, r StatementRecord) error {
+	_, err := l.db.ExecContext(ctx, `INSERT IGNORE INTO statements (card, n, balance, min_due, fees, interest, closed_us, due_us)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, card, r.N, r.Balance, r.MinDue, r.Fees, r.Interest, r.ClosedAt.UnixMicro(), r.DueAt.UnixMicro())
+	return err
+}
+
+func (l *MySQLLedger) Statements(ctx context.Context, card string) ([]StatementRecord, error) {
+	rows, err := l.db.QueryContext(ctx, `SELECT s.n, s.balance, s.min_due, s.fees, s.interest, COALESCE(a.balance, 0), s.closed_us, s.due_us
+		FROM statements s LEFT JOIN accounts a ON a.id = CONCAT('card:', s.card, ':paid:s', s.n)
+		WHERE s.card = ? ORDER BY s.n`, card)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }() // Err below reports what matters
+	var out []StatementRecord
+	for rows.Next() {
+		var r StatementRecord
+		var closed, due int64
+		if err := rows.Scan(&r.N, &r.Balance, &r.MinDue, &r.Fees, &r.Interest, &r.Paid, &closed, &due); err != nil {
+			return nil, err
+		}
+		r.ClosedAt, r.DueAt = time.UnixMicro(closed).UTC(), time.UnixMicro(due).UTC()
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
 func (l *MySQLLedger) Accounts(ctx context.Context) (map[string]int64, error) {
 	rows, err := l.db.QueryContext(ctx, `SELECT id, balance FROM accounts`)
 	if err != nil {

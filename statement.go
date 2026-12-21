@@ -242,6 +242,14 @@ func closeDaily(ctx workflow.Context, a *Activities, terms StatementTerms, last 
 		return err
 	}
 	next.MinDue = minDue(next.Balance)
+	// Kept for the card's history. Runs from before history replay without it.
+	if workflow.GetVersion(ctx, "statement-history", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+		now := workflow.Now(ctx)
+		r := StatementRecord{Statement: next, ClosedAt: now, DueAt: now.Add(time.Duration(dueDay) * day)}
+		if err := workflow.ExecuteActivity(ctx, a.SaveStatement, terms.CardID, r).Get(ctx, nil); err != nil {
+			return err
+		}
+	}
 	// A closed card's statements end once nothing is posted or held. Runs from
 	// before closing existed always continue.
 	if workflow.GetVersion(ctx, "end-when-closed", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
@@ -337,6 +345,11 @@ func (a *Activities) Autopay(ctx context.Context, card string, s Statement) (int
 
 // paidAccount is the memo of what statement n has been paid.
 func paidAccount(card string, n int) string { return fmt.Sprintf("card:%s:paid:s%d", card, n) }
+
+// SaveStatement keeps a closed statement for the card's history (SPEC M25).
+func (a *Activities) SaveStatement(ctx context.Context, card string, r StatementRecord) error {
+	return a.Ledger.SaveStatement(ctx, card, r)
+}
 
 // CardAPR is the card's APR in basis points, read at each close so a change
 // applies from the next statement.

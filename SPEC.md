@@ -424,6 +424,21 @@ off|min|full` (migration 9, `cards.autopay`, default `off`, per account so it su
 - Old runs replay unchanged (`GetVersion("autopay")`), and the statement golden history from before is
   kept.
 
+## Statement history (M25)
+
+A statement run carries only the statement it last closed, and Temporal forgets closed runs after its
+retention. So each close also keeps the statement in the ledger's store (migration 10, `statements`,
+one row per card and statement number).
+
+- **What's kept:** number, balance, minimum due, fees, interest, the close time, and the due time (the
+  day end the late fee is checked at). `go run . statements <card>` lists them oldest first.
+- **Paid is live.** It isn't stored: each listing reads the statement's paid account (`paid:s<N>`), so a
+  payment made after the close shows against the right statement.
+- **Once.** The row is keyed by card and number and the first write wins, so a retried activity changes
+  nothing. Restarted statements (M23) continue the numbering, so they never collide.
+- History starts with this change: statements closed before it aren't recovered. Old runs replay
+  unchanged (`GetVersion("statement-history")`), and the statement golden history from before is kept.
+
 ## Non-goals
 
 - Real card networks (ISO 8583), PCI scope, or real money.
@@ -457,6 +472,7 @@ off|min|full` (migration 9, `cards.autopay`, default `off`, per account so it su
 - **M22**: Subscription controls: list a card's subscriptions, block a merchant.
 - **M23**: Clearing: post every presentment once, matched to its auth or forced (ADR 0012).
 - **M24**: Autopay: a statement pays its minimum or full balance on the due date.
+- **M25**: Statement history: every closed statement kept and listed, with what it has been paid.
 
 ## Success criteria
 

@@ -46,6 +46,8 @@ func TestAdminArgs(t *testing.T) {
 		{[]string{"block", "card:1", "shop"}, "can't contain"},
 		{[]string{"subscriptions", "card-1"}, ""},
 		{[]string{"subscriptions"}, "usage"},
+		{[]string{"statements", "card-1"}, ""},
+		{[]string{"statements"}, "usage"},
 	}
 	for _, tt := range tests {
 		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
@@ -93,7 +95,7 @@ func TestAdminCommands(t *testing.T) {
 	}
 
 	// After a replacement, the new number and the old one both name the account.
-	for _, args := range [][]string{{"replace", "card-1", "card-2"}, {"set-apr", "card-2", "1777"}, {"set-autopay", "card-2", "min"}, {"freeze", "card-1"}, {"unfreeze", "card-2"}} {
+	for _, args := range [][]string{{"replace", "card-1", "card-2"}, {"set-apr", "card-2", "1777"}, {"set-autopay", "card-2", "min"}, {"statements", "card-2"}, {"freeze", "card-1"}, {"unfreeze", "card-2"}} {
 		if err := run(ctx, args, env); err != nil {
 			t.Fatalf("run %q: %v", args, err)
 		}
@@ -146,5 +148,13 @@ func TestSubscriptionArgs(t *testing.T) {
 				t.Errorf("run(%q) = %v, want an error containing %q", tt.args, err, tt.wantErr)
 			}
 		})
+	}
+}
+
+func TestDollars(t *testing.T) {
+	for cents, want := range map[int64]string{0: "$0.00", 5: "$0.05", 123_456: "$1234.56", -1_050: "-$10.50", -5: "-$0.05"} {
+		if got := dollars(cents); got != want {
+			t.Errorf("dollars(%d) = %q, want %q", cents, got, want)
+		}
 	}
 }

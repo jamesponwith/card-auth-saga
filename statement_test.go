@@ -452,3 +452,24 @@ func TestAutopayRetryPostsOnce(t *testing.T) {
 		t.Errorf("posted = %d after a retried autopay, want 0", got)
 	}
 }
+
+// Each close keeps the statement it closes, with its close and due dates
+// (SPEC M25).
+func TestStatementHistoryKept(t *testing.T) {
+	var s testsuite.WorkflowTestSuite
+	env := s.NewTestWorkflowEnvironment()
+	start := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	env.SetStartTime(start)
+	l := seeded(t, 50_000)
+	env.RegisterActivity(&Activities{Ledger: l, Config: StaticConfig{}})
+
+	env.ExecuteWorkflow(StatementWorkflow, StatementTerms{CardID: "card-1"}, Statement{N: 1, Balance: 50_000, MinDue: 2_500})
+
+	_, next := continuedAs(t, env)
+	closed := start.Add(30 * day)
+	want := []StatementRecord{{next, closed, closed.Add(25 * day)}}
+	if got, err := l.Statements(t.Context(), "card-1"); err != nil || len(got) != 1 || !got[0].ClosedAt.Equal(want[0].ClosedAt) ||
+		!got[0].DueAt.Equal(want[0].DueAt) || got[0].Statement != want[0].Statement {
+		t.Errorf("history = %+v, %v; want %+v", got, err, want)
+	}
+}
