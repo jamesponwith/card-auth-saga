@@ -79,9 +79,10 @@ type AuthRequest struct {
 	// has moved the money, so it skips the limit, status, block and velocity
 	// checks. The card must still exist.
 	Forced bool
-	// User is the authorized user's number the auth was made on, empty for
-	// the account's own; set by the workflow. The auth counts against that
-	// user's limit for SpendMonth (UTC "2006-01"), the month it was decided (SPEC M28).
+	// User is the authorized user the auth was made by (their first number),
+	// empty for the account's own number; set by the workflow. The auth counts
+	// against that user's limit for SpendMonth (UTC "2006-01"), the month it
+	// was decided (SPEC M28).
 	User, SpendMonth string
 }
 
@@ -171,7 +172,8 @@ func AuthorizeWorkflow(ctx workflow.Context, req AuthRequest) (AuthResult, error
 			return AuthResult{}, err
 		}
 		if number.User {
-			req.User, req.SpendMonth = req.CardID, workflow.Now(ctx).UTC().Format("2006-01")
+			// Results recorded before user IDs name none: the number stands in.
+			req.User, req.SpendMonth = cmp.Or(number.UserID, req.CardID), workflow.Now(ctx).UTC().Format("2006-01")
 		}
 		req.CardID = number.Account
 		s.req = req
@@ -559,9 +561,10 @@ func stepKey(ctx context.Context, step string) string {
 // CardNumber is ResolveCard's answer: the account a number authorizes on.
 type CardNumber struct {
 	Account  string
-	Replaced bool // the card has a newer number; this one declines
-	Removed  bool // an authorized user's number, taken off the account (M27); declines
-	User     bool // an authorized user's number (M27); runs from before M28 recorded none
+	Replaced bool   // the card has a newer number; this one declines
+	Removed  bool   // an authorized user's number, taken off the account (M27); declines
+	User     bool   // an authorized user's number (M27); runs from before M28 recorded none
+	UserID   string // the user's first number, which their replacements keep (M28)
 }
 
 // ResolveCard maps the number an auth presents to its card's account.
@@ -654,15 +657,18 @@ func holdEntries(req AuthRequest, amount int64) []Entry {
 }
 
 // userSpend is the memo of an authorized user's spend in a month: holds
-// count, and what a hold releases unused comes back off (SPEC M28).
-// ponytail: refunds and chargebacks don't give the month's room back, and a
-// replaced number starts its month at zero; key the memo by the user, not the
-// number, and credit it on refunds if either matters.
+// count, and what a hold releases unused, a refund or a chargeback returns
+// comes back off (SPEC M28).
 func userSpend(req AuthRequest, amount int64) []Entry {
 	if req.User == "" || amount == 0 {
 		return nil
 	}
 	return []Entry{{userSpendAccount(req.CardID, req.User, req.SpendMonth), amount}, {"card:" + req.CardID + ":spend", -amount}}
+}
+
+// ReturnSpend takes amount back off the user's month, for a chargeback.
+func (a *Activities) ReturnSpend(ctx context.Context, req AuthRequest, step string, amount int64) error {
+	return a.Ledger.Post(ctx, stepKey(ctx, step), userSpend(req, -amount)...)
 }
 
 // userSpendAccount is what the account's authorized user has spent in a month.
@@ -706,10 +712,10 @@ func (a *Activities) ReleaseHold(ctx context.Context, req AuthRequest) error {
 
 // RefundCapture moves a refund from posted back to open-to-buy.
 func (a *Activities) RefundCapture(ctx context.Context, req AuthRequest, r Refund) error {
-	return a.Ledger.Post(ctx, stepKey(ctx, "refund:"+r.ID),
-		Entry{postedAccount(req.CardID), -r.Amount},
-		Entry{openToBuyAccount(req.CardID), r.Amount},
-	)
+	return a.Ledger.Post(ctx, stepKey(ctx, "refund:"+r.ID), append([]Entry{
+		{postedAccount(req.CardID), -r.Amount},
+		{openToBuyAccount(req.CardID), r.Amount},
+	}, userSpend(req, -r.Amount)...)...)
 }
 
 // RewardRate is the merchant's partner rate, read once per settlement so the

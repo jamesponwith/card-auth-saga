@@ -175,7 +175,7 @@ card's replacements form their own chain, so a user's subscriptions follow the u
 
 ```sh
 go run . add-user card-1b alex-1   # alex-1 authorizes on card-1's account
-go run . set-user-limit alex-1 50000   # alex-1 spends at most $500 a month (UTC); `none` lifts it
+go run . set-user-limit alex-1 50000   # alex-1 spends at most $500 a month (UTC), on any card of theirs; `none` lifts it
 go run . replace alex-1 alex-2     # the user's lost card; card-1b is untouched
 go run . remove-user alex-2        # alex-2 declines (Reason Removed); its subscriptions end
 go run . numbers card-1            # every number on the account, and each user's limit and spend this month

@@ -108,6 +108,18 @@ var migrations = [][]string{
 	{ // 12: an authorized user's monthly spending limit, cents; NULL is none (SPEC M28)
 		`ALTER TABLE card_numbers ADD COLUMN spend_limit BIGINT NULL CHECK (spend_limit >= 0)`,
 	},
+	{ // 13: each user's first number, which their replacements keep (SPEC M28)
+		`ALTER TABLE card_numbers ADD COLUMN user_id VARCHAR(191) NULL`,
+		// Walk each user's chain from its first number, the one nothing replaced.
+		`UPDATE card_numbers n JOIN (
+			WITH RECURSIVE chain (number, root) AS (
+				SELECT number, number FROM card_numbers f
+				WHERE authorized_user AND NOT EXISTS (SELECT 1 FROM card_numbers p WHERE p.replaced_by = f.number)
+				UNION ALL
+				SELECT c.replaced_by, chain.root FROM chain JOIN card_numbers c ON c.number = chain.number WHERE c.replaced_by IS NOT NULL
+			) SELECT number, root FROM chain
+		) users ON users.number = n.number SET n.user_id = users.root WHERE n.user_id IS NULL`,
+	},
 }
 
 // mysqlDupColumn is ADD COLUMN on a column that exists: MySQL has no

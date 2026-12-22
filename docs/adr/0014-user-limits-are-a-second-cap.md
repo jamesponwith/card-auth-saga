@@ -13,11 +13,13 @@ so a limit on a user's outstanding balance would never come back down.
 
 A user's limit caps what they spend in a calendar month (UTC), as card issuers' monthly limits do.
 `PostWithin` takes a list of caps, and a user's hold carries a second cap on a memo account for that
-user and month (`card:<account>:spend:<user>:<month>`). Holds count, and released holds come back off.
-The month is the auth's decision time, fixed in the workflow so every later step posts to the same memo.
+user and month (`card:<account>:spend:<user>:<month>`). Holds count. Released holds, refunds and won
+chargebacks come back off. A user is named by their first number, which their replacements keep
+(`card_numbers.user_id`), so a new card carries the month on. The month is the auth's decision time,
+fixed in the workflow so every later step posts to the same memo.
 
 ## Consequences
 
 Both limits are checked in one atomic step, on both ledgers. A failed user check declines `OverLimit`,
-the same as the account's. Refunds and chargebacks don't give back the month's room, and a replaced
-number starts its month at zero (it keeps the limit). Key the memo by user if either matters.
+the same as the account's. A won chargeback runs one more activity, behind a version gate that only
+user auths ask, so recorded disputes replay unchanged.

@@ -620,6 +620,14 @@ func TestUserLimit(t *testing.T) {
 			AuthResult{Status: StatusCaptured, Captured: 30_000, Points: 300}, 30_000},
 		{"a forced post counts, past the limit", forced, map[string]int64{"2026-12": 30_000}, []step{upd(capture(hr, 5_000), "ok")},
 			AuthResult{Status: StatusCaptured, Captured: 5_000, Points: 50}, 35_000},
+		{"a refund gives room back", auth("u1", 30_000), nil, []step{upd(capture(hr, 30_000), "ok"), upd(refund(2*hr, "r1", 10_000), "ok")},
+			AuthResult{Status: StatusCaptured, Captured: 30_000, Refunded: 10_000, Points: 200}, 20_000},
+		{"a chargeback gives room back", auth("u1", 30_000), nil, []step{upd(capture(hr, 30_000), "ok"), upd(dispute(2*hr, "d1", 10_000), "ok"), upd(respond(3*hr, "d1", true), "ok")},
+			AuthResult{Status: StatusCaptured, Captured: 30_000, ChargedBack: 10_000, Points: 200}, 20_000},
+		{"a lost dispute keeps it", auth("u1", 30_000), nil, []step{upd(capture(hr, 30_000), "ok"), upd(dispute(2*hr, "d1", 10_000), "ok"), upd(respond(3*hr, "d1", false), "ok"), upd(rule(4*hr, "d1", false), "ok")},
+			AuthResult{Status: StatusCaptured, Captured: 30_000, Points: 300}, 30_000},
+		{"a replacement card carries the month on", auth("u1b", 15_000), map[string]int64{"2026-12": 20_000}, nil,
+			AuthResult{Status: StatusDeclined, Reason: DeclineOverLimit}, 20_000},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -627,8 +635,11 @@ func TestUserLimit(t *testing.T) {
 			env := s.NewTestWorkflowEnvironment()
 			env.SetStartTime(time.Date(2026, 12, 31, 20, 0, 0, 0, time.UTC)) // December still, though captures land in January
 			cfg := card1()
-			cfg.Numbers = map[string]string{"u1": "card-1", "u2": "card-1"}
-			cfg.Users = map[string]bool{"u1": true, "u2": true}
+			cfg.Numbers = map[string]string{"u1": "card-1", "u1b": "card-1", "u2": "card-1"}
+			if tt.req.CardID == "u1b" {
+				cfg.Next = map[string]string{"u1": "u1b"}
+			}
+			cfg.Users = map[string]bool{"u1": true, "u1b": true, "u2": true}
 			cfg.UserCaps = map[string]int64{"u1": 30_000}
 			l := NewMemLedger()
 			for month, b := range tt.seed {
@@ -649,7 +660,8 @@ func TestUserLimit(t *testing.T) {
 			if res != tt.want {
 				t.Errorf("result = %+v, want %+v", res, tt.want)
 			}
-			if got := balance(t, l, userSpendAccount("card-1", tt.req.CardID, "2026-12")); got != tt.wantSpend {
+			user := strings.TrimSuffix(tt.req.CardID, "b") // u1b is u1's replacement
+			if got := balance(t, l, userSpendAccount("card-1", user, "2026-12")); got != tt.wantSpend {
 				t.Errorf("%s's December spend = %d, want %d", tt.req.CardID, got, tt.wantSpend)
 			}
 			if total := l.Total(); total != 0 {
