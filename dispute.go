@@ -203,6 +203,13 @@ func (s *authState) runDispute(ctx workflow.Context, ds *disputeState) error {
 	if err := workflow.ExecuteActivity(ctx, s.a.AdjustRewards, s.req, PointsChange{"rewards:dispute:" + ds.ID, s.rate, left, left - ds.Amount}).Get(ctx, nil); err != nil {
 		return err
 	}
+	// A user's chargeback gives their month's room back (M28). Only user auths
+	// ask the version, so recorded disputes without users replay unchanged.
+	if s.req.User != "" && workflow.GetVersion(ctx, "user-spend-chargebacks", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+		if err := workflow.ExecuteActivity(ctx, s.a.ReturnSpend, s.req, "spend:dispute:"+ds.ID, ds.Amount).Get(ctx, nil); err != nil {
+			return err
+		}
+	}
 	s.chargedBack += ds.Amount
 	return nil
 }

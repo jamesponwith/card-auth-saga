@@ -489,11 +489,14 @@ func TestAuthorizedUsers(t *testing.T) {
 		{"an unknown card", func() error { return l.AddUser(ctx, "nope", "u9") }, "no card"},
 		{"limit a user", func() error { return l.SetUserLimit(ctx, "u1", new(int64(50_000))) }, ""},
 		{"a negative limit", func() error { return l.SetUserLimit(ctx, "u1", new(int64(-1))) }, "constraint"},
-		{"limit the primary", func() error { return l.SetUserLimit(ctx, "card-1", new(int64(1))) }, "isn't a live"},
+		{"limit the primary", func() error { return l.SetUserLimit(ctx, "card-1", new(int64(1))) }, "isn't an authorized user's"},
 		{"limit and lift u2's", func() error {
 			return errors.Join(l.SetUserLimit(ctx, "u2", new(int64(1))), l.SetUserLimit(ctx, "u2", nil))
 		}, ""},
 		{"replace a user's card", func() error { return l.ReplaceCard(ctx, "u1", "u1b") }, ""},
+		{"limit them through the new card", func() error { return l.SetUserLimit(ctx, "u1b", new(int64(60_000))) }, ""},
+		{"the same limit again", func() error { return l.SetUserLimit(ctx, "u1b", new(int64(60_000))) }, ""},
+		{"limit through a replaced card", func() error { return l.SetUserLimit(ctx, "u1", nil) }, "already replaced"},
 		{"replace the primary", func() error { return l.ReplaceCard(ctx, "card-1", "card-2") }, ""},
 		{"remove a user", func() error { return l.RemoveUser(ctx, "u1b") }, ""},
 		{"remove them again", func() error { return l.RemoveUser(ctx, "u1b") }, "isn't a live"},
@@ -502,7 +505,7 @@ func TestAuthorizedUsers(t *testing.T) {
 		{"remove an unknown number", func() error { return l.RemoveUser(ctx, "nope") }, "isn't a live"},
 		{"replace a removed number", func() error { return l.ReplaceCard(ctx, "u1b", "u1c") }, "removed"},
 		{"add a user through a removed number", func() error { return l.AddUser(ctx, "u1b", "u3") }, "removed"},
-		{"limit a removed user", func() error { return l.SetUserLimit(ctx, "u1b", nil) }, "isn't a live"},
+		{"limit a removed user", func() error { return l.SetUserLimit(ctx, "u1b", nil) }, "removed"},
 	}
 	for _, st := range steps {
 		if err := st.do(); (err == nil) != (st.wantErr == "") || err != nil && !strings.Contains(err.Error(), st.wantErr) {
@@ -510,8 +513,8 @@ func TestAuthorizedUsers(t *testing.T) {
 		}
 	}
 	for number, want := range map[string]CardNumber{
-		"u1": {Account: "card-1", Replaced: true, User: true}, "u1b": {Account: "card-1", Removed: true, User: true},
-		"u2": {Account: "card-1", User: true}, "card-2": {Account: "card-1"},
+		"u1": {Account: "card-1", Replaced: true, User: true, UserID: "u1"}, "u1b": {Account: "card-1", Removed: true, User: true, UserID: "u1"},
+		"u2": {Account: "card-1", User: true, UserID: "u2"}, "card-2": {Account: "card-1"},
 	} {
 		if got, err := l.CardAccount(ctx, number); err != nil || got != want {
 			t.Errorf("CardAccount(%s) = %+v, %v; want %+v", number, got, err, want)
@@ -523,9 +526,9 @@ func TestAuthorizedUsers(t *testing.T) {
 			t.Errorf("CurrentNumber(%s) = %q, %v; want %q", number, got, err, want)
 		}
 	}
-	limit := sql.NullInt64{Int64: 50_000, Valid: true} // the replacement kept u1's limit
-	want := []CardNumberRow{{"card-1", "card-2", false, false, sql.NullInt64{}}, {"card-2", "", false, false, sql.NullInt64{}},
-		{"u1", "u1b", true, false, limit}, {"u1b", "", true, true, limit}, {"u2", "", true, false, sql.NullInt64{}}}
+	limit := sql.NullInt64{Int64: 60_000, Valid: true} // set through u1's new card, on every card of theirs
+	want := []CardNumberRow{{"card-1", "card-2", false, false, sql.NullInt64{}, ""}, {"card-2", "", false, false, sql.NullInt64{}, ""},
+		{"u1", "u1b", true, false, limit, "u1"}, {"u1b", "", true, true, limit, "u1"}, {"u2", "", true, false, sql.NullInt64{}, "u2"}}
 	if got, err := l.Numbers(ctx, "card-1"); err != nil || !slices.Equal(got, want) {
 		t.Errorf("Numbers = %+v, %v; want %+v", got, err, want)
 	}
@@ -547,6 +550,27 @@ func TestMigrateBackfillsSuccessors(t *testing.T) {
 	for number, want := range map[string]string{"a": "a3", "a2": "a3", "a3": "a3", "b": "b"} {
 		if got, err := l.CurrentNumber(context.Background(), number); err != nil || got != want {
 			t.Errorf("CurrentNumber(%s) = %q, %v; want %q", number, got, err, want)
+		}
+	}
+}
+
+// Before migration 13 users had no ID: each user's chain backfills to its first number.
+func TestMigrateBackfillsUserIDs(t *testing.T) {
+	dsn := freshDB(t)
+	before := []string{`CREATE TABLE schema_migrations (version INT PRIMARY KEY, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)`}
+	for v, stmts := range migrations[:12] {
+		before = append(before, stmts...)
+		before = append(before, fmt.Sprintf(`INSERT INTO schema_migrations (version) VALUES (%d)`, v+1))
+	}
+	before = append(before, `INSERT INTO cards (id, credit_limit) VALUES ('a', 100)`,
+		`INSERT INTO card_numbers (number, account, authorized_user, replaced_at, replaced_by) VALUES
+			('a', 'a', FALSE, NOW(6), 'a2'), ('a2', 'a', FALSE, NULL, NULL),
+			('u', 'a', TRUE, NOW(6), 'u2'), ('u2', 'a', TRUE, NOW(6), 'u3'), ('u3', 'a', TRUE, NULL, NULL), ('v', 'a', TRUE, NULL, NULL)`)
+	exec(t, dsn, before...)
+	l := open(t, dsn)
+	for number, want := range map[string]string{"a": "", "a2": "", "u": "u", "u2": "u", "u3": "u", "v": "v"} {
+		if got, err := l.CardAccount(context.Background(), number); err != nil || got.UserID != want {
+			t.Errorf("CardAccount(%s).UserID = %q, %v; want %q", number, got.UserID, err, want)
 		}
 	}
 }

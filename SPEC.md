@@ -488,8 +488,9 @@ A cardholder can cap what an authorized user spends each month (ADR 0014):
 `go run . set-user-limit <user-number> <cents>`, or `none` to lift it.
 
 - **What it caps.** What the user's number holds in a calendar month (UTC), on top of the account's
-  limit. A hold counts. What a capture or expiry releases comes back off. Refunds and chargebacks don't
-  give the room back. Over the limit declines `OverLimit`, like the account's limit.
+  limit. A hold counts. What a capture or expiry releases, a refund returns, or a chargeback the
+  cardholder wins comes back off, in the month the auth was made. A lost dispute's rebill keeps it.
+  Over the limit declines `OverLimit`, like the account's limit.
 - **One atomic step.** `PostWithin` takes a list of caps. A user's hold also posts to a memo account
   for that user and month, `card:<account>:spend:<user>:<month>`, which is balanced by
   `card:<account>:spend`. Both caps are checked under the same row locks, so concurrent auths by one
@@ -498,11 +499,16 @@ A cardholder can cap what an authorized user spends each month (ADR 0014):
   with the user's number (`User`). Every later release from that hold credits the same month.
 - **Increments** check the user's limit too. **Forced presentments** count toward it but are never
   refused (M23).
-- **Limits live** in `card_numbers.spend_limit` (migration 12, nullable, non-negative). Only a live
-  user's number takes one; a replacement keeps it, but starts its month's spend at zero.
-- `numbers <card>` shows each user's limit and what they've spent this month.
+- **A user is their first number.** Migration 13 adds `card_numbers.user_id` and backfills it by
+  walking each user's chain from its first number. Replacements inherit it, and the spend memo and
+  the limit are keyed by it, so a new card carries the month on.
+- **Limits live** in `card_numbers.spend_limit` (migration 12, nullable, non-negative), on every number
+  of the user's. Only a live user's number takes one, and setting it through any live number sets it
+  for the user.
+- `numbers <card>` shows each user's limit and what they've spent this month, on their latest number.
 - Runs started earlier replay unchanged: `ResolveCard`'s recorded results have no `User`, so they
-  carry no user, and no new commands are issued.
+  carry no user. A won chargeback's `ReturnSpend` runs behind the `user-spend-chargebacks` version,
+  which only user auths ask. `testdata/history-user_limits.json` records one.
 
 ## Non-goals
 

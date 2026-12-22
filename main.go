@@ -428,7 +428,7 @@ func printStatements(ctx context.Context, l Ledger, card string) error {
 }
 
 // printNumbers lists the account's numbers and what became of each, and each
-// user's limit and spend this month (SPEC M28).
+// user's limit and spend this month on their latest number (SPEC M28).
 func printNumbers(ctx context.Context, l *MySQLLedger, account string) error {
 	rows, err := l.Numbers(ctx, account)
 	if err != nil {
@@ -437,8 +437,8 @@ func printNumbers(ctx context.Context, l *MySQLLedger, account string) error {
 	month := time.Now().UTC().Format("2006-01")
 	for _, r := range rows {
 		spend := ""
-		if r.User {
-			spent, err := l.Balance(ctx, userSpendAccount(account, r.Number, month))
+		if r.User && r.ReplacedBy == "" {
+			spent, err := l.Balance(ctx, userSpendAccount(account, r.UserID, month))
 			if err != nil {
 				return err
 			}

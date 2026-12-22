@@ -907,7 +907,9 @@ func TestDrills(t *testing.T) {
 		admin("add-user", d.card, capped)
 		admin("set-user-limit", capped, "1500")
 		try := func(id string) Decision {
-			dec, err := authorizeWithin(ctx, c, id, AuthRequest{CardID: capped, Merchant: "shop", Amount: 1_000}, DecisionDeadline)
+			// Disputes open for 3s after settlement, and the merchant answers in 1s.
+			req := AuthRequest{CardID: capped, Merchant: "shop", Amount: 1_000, RefundWindow: 3 * time.Second, MerchantResponse: time.Second}
+			dec, err := authorizeWithin(ctx, c, id, req, DecisionDeadline)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -925,11 +927,32 @@ func TestDrills(t *testing.T) {
 		if dec := try(capped + "-a3"); !dec.Approved {
 			t.Errorf("auth after the reversal = %+v, want approved: the released hold gave the room back", dec)
 		}
-		wantLine := fmt.Sprintf("%s\tuser\tlive\tlimit $15.00\tspent $10.00 in %s\n", capped, time.Now().UTC().Format("2006-01"))
+		// A replacement card carries the user's month on.
+		admin("replace", capped, capped+"b")
+		if dec, err := authorizeWithin(ctx, c, capped+"-a4", AuthRequest{CardID: capped + "b", Merchant: "shop", Amount: 1_000}, DecisionDeadline); err != nil || dec.Reason != DeclineOverLimit {
+			t.Errorf("auth on the user's replacement card = %+v, %v; want declined OverLimit: the month's $10 carried over", dec, err)
+		}
+		// A chargeback the cardholder wins gives the room back.
+		a3 := capped + "-a3"
+		for _, st := range []struct {
+			name, id string
+			arg      any
+		}{
+			{CaptureSignal, "c1", Capture{Amount: 1_000}},
+			{DisputeUpdate, "d1", Dispute{ID: "d1", Amount: 400, Reason: ReasonNotAsDescribed}},
+			{MerchantResponseUpdate, "d1-response", MerchantResponse{DisputeID: "d1", Accept: true}},
+		} {
+			if err := d.updateOn(a3, st.name, st.id, st.arg, nil); err != nil {
+				t.Fatalf("%s %s: %v", st.name, st.id, err)
+			}
+		}
+		run := c.GetWorkflow(ctx, a3, "")
+		d.expect(run, AuthResult{Status: StatusCaptured, Captured: 1_000, ChargedBack: 400, Points: 6})
+		// The month shows once, on the user's latest card.
+		wantLine := fmt.Sprintf("%[1]s\tuser\treplaced by %[1]sb\n%[1]sb\tuser\tlive\tlimit $15.00\tspent $6.00 in %[2]s\n", capped, time.Now().UTC().Format("2006-01"))
 		if got := admin("numbers", d.card); !strings.Contains(got, wantLine) {
 			t.Errorf("numbers =\n%s\nwant a line\n%s", got, wantLine)
 		}
-		_ = reverseAuth(ctx, c, capped+"-a3", AuthRequest{})
 	})
 
 	t.Run("subscription controls", func(t *testing.T) {
